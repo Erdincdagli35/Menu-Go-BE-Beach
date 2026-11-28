@@ -7,7 +7,7 @@ server:
         name: JSESSIONID
         http-only: true
         secure: ${SESSION_COOKIE_SECURE:true}
-        same-site: none
+        same-site: ${SESSION_COOKIE_SAME_SITE:none}
 
 spring:
   datasource:
