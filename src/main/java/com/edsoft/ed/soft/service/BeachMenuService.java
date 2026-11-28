@@ -5,6 +5,7 @@ import com.edsoft.ed.soft.model.BeachMenuItems;
 import com.edsoft.ed.soft.model.MenuItemTranslation;
 import com.edsoft.ed.soft.repository.MenuRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -18,9 +19,11 @@ public class BeachMenuService {
     @Autowired
     MenuRepository menuRepository;
 
-    // Aldığımız bilgiler (Güvenlik için bunları config dosyasından çekmek daha iyidir)
-    private static final String TELEGRAM_TOKEN = "8793995144:AAHdC4lPxuuVplXbqpQcYAAdbY5fV7KC87s";
-    private static final String CHAT_ID = "8416899324";
+    @Value("${telegram.bot-token:}")
+    private String telegramToken;
+
+    @Value("${telegram.chat-id:}")
+    private String telegramChatId;
 
     public List<BeachMenu> listAll(String lang) {
         List<BeachMenuItems> items = menuRepository.findAll();
@@ -91,25 +94,39 @@ public class BeachMenuService {
 
     // Telegram'a istek atan yardımcı metod
     private void sendTelegramNotification(String messageText) {
-        // Ayrı bir thread'de çalıştırmak uygulamanın hızını yavaşlatmaz (Opsiyonel ama önerilir)
-        new Thread(() -> {
+        // Telegram is optional: the app must remain usable when credentials are not configured.
+        if (telegramToken == null || telegramToken.isBlank()
+                || telegramChatId == null || telegramChatId.isBlank()) {
+            return;
+        }
+
+        // Keep the existing asynchronous notification behavior.
+        Thread notificationThread = new Thread(() -> {
+            HttpURLConnection conn = null;
             try {
-                String encodedMessage = URLEncoder.encode(messageText, StandardCharsets.UTF_8.toString());
+                String encodedMessage = URLEncoder.encode(messageText, StandardCharsets.UTF_8);
+                String encodedChatId = URLEncoder.encode(telegramChatId, StandardCharsets.UTF_8);
                 String urlString = String.format(
                     "https://api.telegram.org/bot%s/sendMessage?chat_id=%s&text=%s",
-                    TELEGRAM_TOKEN, CHAT_ID, encodedMessage
+                    telegramToken, encodedChatId, encodedMessage
                 );
 
                 URL url = new URL(urlString);
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("GET");
-                
-                // İsteği gerçekleştir
-                conn.getResponseCode(); 
-                conn.disconnect();
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(5000);
+                conn.getResponseCode();
             } catch (Exception e) {
-                System.err.println("Telegram bildirimi gönderilemedi: " + e.getMessage());
+                // Never log the request URL or credentials.
+                System.err.println("Telegram notification failed: " + e.getClass().getSimpleName());
+            } finally {
+                if (conn != null) {
+                    conn.disconnect();
+                }
             }
-        }).start();
+        }, "telegram-notification");
+        notificationThread.setDaemon(true);
+        notificationThread.start();
     }
 }
