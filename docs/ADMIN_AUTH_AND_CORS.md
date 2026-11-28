@@ -9,6 +9,7 @@ Required runtime environment variables:
 - `ADMIN_PASSWORD`: administrator password. Use a unique, long random value and store it only in the deployment secret manager.
 - `APP_CORS_ALLOWED_ORIGINS`: comma-separated exact frontend origins (scheme + host + optional port; no path or trailing slash).
 - `SESSION_COOKIE_SECURE`: keep `true` in HTTPS deployments. Set `false` only for local HTTP development.
+- `SESSION_COOKIE_SAME_SITE`: keep `none` for cross-site HTTPS deployments. For local HTTP development, use `lax` together with `SESSION_COOKIE_SECURE=false`.
 
 The application fails startup if the administrator username or password is missing. The password is BCrypt-encoded in memory at startup; it is not stored in the repository or database. Do not put real credentials in this file, GitHub, logs, or test output.
 
