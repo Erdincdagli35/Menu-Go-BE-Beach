@@ -69,6 +69,17 @@ class AuthSecurityIntegrationTests {
     }
 
     @Test
+    void unauthenticatedMutationIsRejectedEvenWithValidCsrfToken() throws Exception {
+        CsrfSession csrf = obtainCsrf();
+        mockMvc.perform(post("/api/menu/create")
+                        .cookie(csrf.cookie())
+                        .header("X-XSRF-TOKEN", csrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void authenticatedMutationWithoutCsrfTokenIsRejected() throws Exception {
         CsrfSession csrf = obtainCsrf();
         MvcResult login = mockMvc.perform(post("/api/auth/login")
