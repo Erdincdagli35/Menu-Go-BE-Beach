@@ -2,15 +2,16 @@ package com.edsoft.ed.soft;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -40,18 +41,19 @@ class AuthSecurityIntegrationTests {
     void csrfEndpointIssuesSessionBackedToken() throws Exception {
         MvcResult result = mockMvc.perform(get("/api/auth/csrf"))
                 .andExpect(status().isOk())
-                .andExpect(cookie().exists("JSESSIONID"))
                 .andExpect(jsonPath("$.headerName").value("X-XSRF-TOKEN"))
                 .andExpect(jsonPath("$.token").isNotEmpty())
                 .andReturn();
-        org.junit.jupiter.api.Assertions.assertNotNull(result.getResponse().getCookie("JSESSIONID"));
+
+        assertNotNull(result.getRequest().getSession(false),
+                "CSRF endpoint should create an HTTP session");
     }
 
     @Test
     void adminLoginCreatesSessionAndAllowsProtectedMutation() throws Exception {
         CsrfSession csrf = obtainCsrf();
         MvcResult login = mockMvc.perform(post("/api/auth/login")
-                        .cookie(csrf.sessionCookie())
+                        .session(csrf.session())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"admin\",\"password\":\"StrongTestPassword123!\"}"))
@@ -59,11 +61,12 @@ class AuthSecurityIntegrationTests {
                 .andExpect(jsonPath("$.authenticated").value(true))
                 .andReturn();
 
-        Cookie session = login.getResponse().getCookie("JSESSIONID");
-        org.junit.jupiter.api.Assertions.assertNotNull(session);
+        MockHttpSession authenticatedSession =
+                (MockHttpSession) login.getRequest().getSession(false);
+        assertNotNull(authenticatedSession, "Successful login should retain an HTTP session");
 
         mockMvc.perform(post("/api/menu/create")
-                        .cookie(session)
+                        .session(authenticatedSession)
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"price\":10.0,\"beachCategory\":\"HotDrinks\",\"translations\":[{\"lang\":\"TR\",\"name\":\"Test\",\"description\":\"Desc\"}]}"))
@@ -74,7 +77,7 @@ class AuthSecurityIntegrationTests {
     void unauthenticatedMutationIsRejectedEvenWithValidCsrfToken() throws Exception {
         CsrfSession csrf = obtainCsrf();
         mockMvc.perform(post("/api/menu/create")
-                        .cookie(csrf.sessionCookie())
+                        .session(csrf.session())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
@@ -85,15 +88,19 @@ class AuthSecurityIntegrationTests {
     void authenticatedMutationWithoutCsrfTokenIsRejected() throws Exception {
         CsrfSession csrf = obtainCsrf();
         MvcResult login = mockMvc.perform(post("/api/auth/login")
-                        .cookie(csrf.sessionCookie())
+                        .session(csrf.session())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"admin\",\"password\":\"StrongTestPassword123!\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
 
+        MockHttpSession authenticatedSession =
+                (MockHttpSession) login.getRequest().getSession(false);
+        assertNotNull(authenticatedSession);
+
         mockMvc.perform(post("/api/menu/create")
-                        .cookie(login.getResponse().getCookie("JSESSIONID"))
+                        .session(authenticatedSession)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isForbidden());
@@ -103,7 +110,7 @@ class AuthSecurityIntegrationTests {
     void invalidAdminCredentialsAreRejected() throws Exception {
         CsrfSession csrf = obtainCsrf();
         mockMvc.perform(post("/api/auth/login")
-                        .cookie(csrf.sessionCookie())
+                        .session(csrf.session())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\":\"admin\",\"password\":\"wrong-password\"}"))
@@ -130,11 +137,13 @@ class AuthSecurityIntegrationTests {
         MvcResult result = mockMvc.perform(get("/api/auth/csrf"))
                 .andExpect(status().isOk())
                 .andReturn();
+
         JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
-        return new CsrfSession(result.getResponse().getCookie("JSESSIONID"),
-                body.get("token").asText());
+        MockHttpSession session = (MockHttpSession) result.getRequest().getSession(false);
+        assertNotNull(session, "CSRF endpoint should create an HTTP session");
+        return new CsrfSession(session, body.get("token").asText());
     }
 
-    private record CsrfSession(Cookie sessionCookie, String token) {
+    private record CsrfSession(MockHttpSession session, String token) {
     }
 }
