@@ -12,7 +12,7 @@ The repository previously contained database credentials in application configur
 
 ## Telegram credential
 
-The Telegram bot token and chat ID are still embedded in application source code and are out of scope for this infrastructure PR. Rotate the token with BotFather, then move the token and chat ID to deployment environment variables in a separate backend security change before enabling Telegram notifications. Never commit or paste the new token into GitHub.
+The Telegram bot token and chat ID are read from the `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` environment variables (mapped by `application.yml`). They are intentionally optional: when either value is blank, Telegram notifications are skipped and the application continues to operate. Configure both variables in the deployment environment only after rotating the exposed bot token with BotFather. Never commit or paste the new token into GitHub.
 
 ## Git history
 
@@ -24,4 +24,4 @@ Do not restore the exposed credential during rollback. Keep the rotated credenti
 
 ## Current deployment note
 
-The Railway backend currently uses `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD`. This PR preserves that environment-variable contract and does not change production Railway variables or trigger a deployment.
+The Railway backend continues to use `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD`. This change adds optional `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` configuration and does not change production Railway variables or trigger a deployment.
