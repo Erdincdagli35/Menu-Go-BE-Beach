@@ -1,6 +1,5 @@
 package com.edsoft.ed.soft.model;
 
-import jakarta.annotation.Nullable;
 import jakarta.persistence.*;
 import lombok.Data;
 
@@ -41,6 +40,13 @@ public class BeachMenuItems {
     @Column(nullable = false)
     private BeachCategory beachCategory;
 
+    /**
+     * The production items table requires this flag to be non-null.
+     * New menu items start in stock unless explicitly marked otherwise.
+     */
+    @Column(name = "out_of_stock", nullable = false)
+    private boolean outOfStock = false;
+
     public Long getId() {
         return Id;
     }
@@ -71,5 +77,13 @@ public class BeachMenuItems {
 
     public void setTranslations(List<MenuItemTranslation> translations) {
         this.translations = translations;
+    }
+
+    public boolean isOutOfStock() {
+        return outOfStock;
+    }
+
+    public void setOutOfStock(boolean outOfStock) {
+        this.outOfStock = outOfStock;
     }
 }

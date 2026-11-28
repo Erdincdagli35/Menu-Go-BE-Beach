@@ -75,6 +75,7 @@ class BeachMenuServiceTest {
         BeachMenuItems result = service.save(item);
         assertSame(item, result);
         assertSame(item, result.getTranslations().get(0).getMenuItem());
+        assertFalse(result.isOutOfStock(), "New menu items must default to in stock");
         verify(menuRepository).save(item);
     }
 
