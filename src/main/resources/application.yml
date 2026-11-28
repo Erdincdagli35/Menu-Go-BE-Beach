@@ -3,11 +3,11 @@ server:
 
 spring:
   datasource:
-    url: jdbc:postgresql://shuttle.proxy.rlwy.net:35635/railway
-    username: postgres
-    password: NEBJqxlBxrfjlxwQDvCECZcTXElusjqJ
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
 
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    show-sql: false
