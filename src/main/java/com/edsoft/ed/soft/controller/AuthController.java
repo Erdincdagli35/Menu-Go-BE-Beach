@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.util.StringUtils;
 
 import java.util.Map;
 
@@ -40,9 +41,14 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest,
+    public ResponseEntity<?> login(@RequestBody(required = false) LoginRequest loginRequest,
                                    HttpServletRequest request,
                                    HttpServletResponse response) {
+        if (loginRequest == null || !StringUtils.hasText(loginRequest.username())
+                || !StringUtils.hasText(loginRequest.password())) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "authenticated", false, "message", "Username and password are required"));
+        }
         try {
             Authentication authentication = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(
