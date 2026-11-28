@@ -56,7 +56,7 @@ class AuthSecurityIntegrationTests {
                         .session(csrf.session())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\\"username\\":\\"admin\\",\\"password\\":\\"StrongTestPassword123!\\"}"))
+                        .content("{\"username\":\"admin\",\"password\":\"StrongTestPassword123!\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.authenticated").value(true))
                 .andReturn();
@@ -69,7 +69,7 @@ class AuthSecurityIntegrationTests {
                         .session(authenticatedSession)
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\\"price\\":10.0,\\"beachCategory\\":\\"HotDrinks\\",\\"translations\\":[{\\"lang\\":\\"TR\\",\\"name\\":\\"Test\\",\\"description\\":\\"Desc\\"}]}"))
+                        .content("{\"price\":10.0,\"beachCategory\":\"HotDrinks\",\"translations\":[{\"lang\":\"TR\",\"name\":\"Test\",\"description\":\"Desc\"}]}"))
                 .andExpect(status().isOk());
     }
 
@@ -91,7 +91,7 @@ class AuthSecurityIntegrationTests {
                         .session(csrf.session())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\\"username\\":\\"admin\\",\\"password\\":\\"StrongTestPassword123!\\"}"))
+                        .content("{\"username\":\"admin\",\"password\":\"StrongTestPassword123!\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
 
@@ -113,7 +113,7 @@ class AuthSecurityIntegrationTests {
                         .session(csrf.session())
                         .header("X-XSRF-TOKEN", csrf.token())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\\"username\\":\\"admin\\",\\"password\\":\\"wrong-password\\"}"))
+                        .content("{\"username\":\"admin\",\"password\":\"wrong-password\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.authenticated").value(false));
     }
