@@ -32,7 +32,7 @@ Fourteen branch refs were visible during the audit. Results below describe the *
 
 | Branch | Telegram literals at tip | DB literals at tip |
 |---|---:|---:|
-| `chore/kuzey-git-history-cleanup-plan` | Yes | No |
+| `chore/kuzey-git-history-cleanup-plan` | No | No |
 | `chore/kuzey-secret-config` | Yes | No |
 | `chore/kuzey-secret-config-test` | Yes | No |
 | `development` | Yes | Yes |
@@ -47,7 +47,7 @@ Fourteen branch refs were visible during the audit. Results below describe the *
 | `production` | Yes | Yes |
 | `test` | No | No |
 
-A clean branch tip is not proof that its reachable history is clean. The historical commits are ancestors of the active development lines and must be addressed in a coordinated rewrite after rotation.
+A clean branch tip is not proof that its reachable history is clean. The audit branch was fast-forwarded to the latest `test` head after the initial branch-tip snapshot; its current tip no longer contains the Telegram literals, but the historical commits remain ancestors of the active development lines and must be addressed in a coordinated rewrite after rotation.
 
 ## Pull requests, forks, tags, and clones
 
