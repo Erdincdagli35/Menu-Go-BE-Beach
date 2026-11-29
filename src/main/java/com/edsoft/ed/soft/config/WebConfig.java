@@ -88,8 +88,7 @@ public class WebConfig {
     CorsConfigurationSource corsConfigurationSource(
             @Value("${app.cors.allowed-origins:http://localhost:4200,https://terasotelmenugo-beach-test.up.railway.app}") String allowedOrigins) {
         CorsConfiguration config = new CorsConfiguration();
-        List<String> origins = Arrays.stream(allowedOrigins.split(","))
-                .map(String::trim).filter(origin -> !origin.isEmpty()).toList();
+        List<String> origins = parseAllowedOrigins(allowedOrigins);
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN", "X-Requested-With", "Accept"));
@@ -99,5 +98,22 @@ public class WebConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", config);
         return source;
+    }
+
+    /**
+     * Parses and validates the configured CORS origins. Credentials are enabled, so every entry must be an exact
+     * http(s) origin (scheme://host[:port]); wildcards, paths and other schemes fail startup instead of silently
+     * widening access.
+     */
+    static List<String> parseAllowedOrigins(String allowedOrigins) {
+        List<String> origins = Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim).filter(origin -> !origin.isEmpty()).toList();
+        for (String origin : origins) {
+            if (!origin.matches("^https?://[^/*\\s?#]+$")) {
+                throw new IllegalStateException(
+                        "Invalid app.cors.allowed-origins entry (exact http(s) origin required, no wildcard/path): " + origin);
+            }
+        }
+        return origins;
     }
 }
