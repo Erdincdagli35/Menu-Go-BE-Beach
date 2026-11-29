@@ -10,12 +10,12 @@ Auth/CSRF/CORS follow `docs/ADMIN_AUTH_AND_CORS.md`: admin calls need `withCrede
 | `PUT /api/orders/{id}/status` | ADMIN session + CSRF header (otherwise 403) |
 
 ## Table / QR location
-The repository has no existing table or QR model, so orders carry `tableCode`: the table identifier encoded in the QR URL (e.g. `?table=T-12`). Rules: 1-32 chars, letters, digits, `-`, `_`. The frontend passes it through unchanged. **Assumption to confirm with the Product Owner.**
+`tableCode` is **optional**. The frontend omits it entirely; no table or QR validation applies and it never blocks an order. If a client still sends one it is stored trimmed (blank becomes absent, longer than 32 chars is cut to 32). Orders without it return `"tableCode": null`; admin UIs should show a neutral placeholder (e.g. "-").
 
 ## POST /api/orders
-Request (`lang` and `note` optional; `lang` picks the language of the snapshotted product name, default `TR`, falls back to the first translation):
+Request (`tableCode`, `lang` and `note` optional; `lang` picks the language of the snapshotted product name, default `TR`, falls back to the first translation):
 ```json
-{ "tableCode": "T-12", "lang": "EN", "note": "No ice",
+{ "lang": "EN", "note": "No ice",
   "items": [ { "productId": 3, "quantity": 2 }, { "productId": 7, "quantity": 1 } ] }
 ```
 Any other fields (`price`, `total`, `name`...) are ignored; name, price and totals come from the database.
@@ -23,7 +23,7 @@ Rules: 1-50 lines, `quantity` 1-20 (duplicate products are merged; merged total 
 
 `201 Created`:
 ```json
-{ "id": 41, "tableCode": "T-12", "status": "NEW", "note": "No ice",
+{ "id": 41, "tableCode": null, "status": "NEW", "note": "No ice",
   "totalAmount": 125.00, "createdAt": "2026-11-29T10:15:30.123Z", "updatedAt": "2026-11-29T10:15:30.123Z",
   "items": [
     { "id": 80, "productId": 3, "productName": "Coffee", "unitPrice": 12.50, "quantity": 2, "lineTotal": 25.00 },
@@ -48,7 +48,7 @@ All errors from these endpoints:
 ```
 | Code | When |
 |---|---|
-| 400 | malformed JSON, missing/empty `items`, bad `tableCode`, quantity out of 1-20, bad `status`/`page`/`size` |
+| 400 | malformed JSON, missing/empty `items`, quantity out of 1-20, bad `status`/`page`/`size` |
 | 401/403 | not logged in as ADMIN, or missing/invalid CSRF token |
 | 404 | order id not found (status update) |
 | 409 | status transition not allowed |
@@ -56,4 +56,4 @@ All errors from these endpoints:
 | 422 | well-formed order referencing a nonexistent or out-of-stock product (all offending ids listed) |
 
 ## Database
-Tables `customer_orders` and `customer_order_items`. The app uses `ddl-auto: update`, which creates them on startup; the equivalent reviewable SQL is `src/main/resources/db/migrations/V1__create_customer_orders.sql` (no migration tool exists in the repo, so it is not run automatically). `product_id` is a plain reference (no FK) so deleting a menu item keeps order history.
+Tables `customer_orders` and `customer_order_items`. The app uses `ddl-auto: update`, which creates them on startup; the equivalent reviewable SQL is `src/main/resources/db/migrations/V1__create_customer_orders.sql` (no migration tool exists in the repo, so it is not run automatically). `table_code` is nullable: `ddl-auto: update` does not drop an existing NOT NULL, so databases created earlier must run `V2__customer_orders_table_code_optional.sql` once (`ALTER TABLE customer_orders ALTER COLUMN table_code DROP NOT NULL`). Existing rows are untouched. `product_id` is a plain reference (no FK) so deleting a menu item keeps order history.

@@ -126,6 +126,31 @@ class OrderApiIntegrationTests {
                 .andExpect(jsonPath("$.totalAmount").value(62.50));
     }
 
+    // ---- optional tableCode ----
+
+    @Test
+    void orderWithoutTableCodeIsCreated() throws Exception {
+        String items = "[{\"productId\":" + coffeeId + ",\"quantity\":1}]";
+        List<String> bodies = List.of("{\"items\":" + items + "}",
+                "{\"tableCode\":null,\"items\":" + items + "}",
+                "{\"tableCode\":\"  \",\"items\":" + items + "}",
+                "{\"tableCode\":\"bad table!\",\"items\":" + items + "}");
+        for (String b : bodies) {
+            mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(b))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.status").value("NEW"));
+        }
+        assertEquals(4, orderRepository.count());
+    }
+
+    @Test
+    void orderWithoutTableCodeIsListedForAdmin() throws Exception {
+        place("{\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}");
+        mvc.perform(get("/api/orders").session(login().session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].tableCode").doesNotExist());
+    }
+
     // ---- validation ----
 
     @Test
@@ -133,11 +158,7 @@ class OrderApiIntegrationTests {
         String c = String.valueOf(coffeeId);
         List<String> bad400 = List.of(
                 order("T1", "[]"),
-                "{\"tableCode\":\"T1\"}",
                 order("T1", "null"),
-                order("", "[{\"productId\":" + c + ",\"quantity\":1}]"),
-                "{\"items\":[{\"productId\":" + c + ",\"quantity\":1}]}",
-                order("bad table!", "[{\"productId\":" + c + ",\"quantity\":1}]"),
                 order("T1", "[{\"productId\":" + c + ",\"quantity\":0}]"),
                 order("T1", "[{\"productId\":" + c + ",\"quantity\":-1}]"),
                 order("T1", "[{\"productId\":" + c + ",\"quantity\":21}]"),

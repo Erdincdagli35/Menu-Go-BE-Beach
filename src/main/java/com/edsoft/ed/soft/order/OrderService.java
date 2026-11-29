@@ -17,14 +17,13 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 @Service
 public class OrderService {
     public static final int MAX_QUANTITY = 20;
     public static final int MAX_LINES = 50;
     public static final int MAX_NOTE_LENGTH = 500;
-    static final Pattern TABLE_CODE = Pattern.compile("^[A-Za-z0-9_-]{1,32}$");
+    static final int MAX_TABLE_CODE_LENGTH = 32;
 
     private final OrderRepository orderRepository;
     private final MenuRepository menuRepository;
@@ -40,9 +39,10 @@ public class OrderService {
             throw new OrderException(HttpStatus.BAD_REQUEST, "Request body is required");
         }
         List<String> errors = new ArrayList<>();
-        String tableCode = req.tableCode() == null ? "" : req.tableCode().trim();
-        if (!TABLE_CODE.matcher(tableCode).matches()) {
-            errors.add("tableCode is required (1-32 chars: letters, digits, '-' or '_')");
+        // tableCode is optional and purely informational: never validated, never blocks an order
+        String tableCode = req.tableCode() == null || req.tableCode().isBlank() ? null : req.tableCode().trim();
+        if (tableCode != null && tableCode.length() > MAX_TABLE_CODE_LENGTH) {
+            tableCode = tableCode.substring(0, MAX_TABLE_CODE_LENGTH);
         }
         String note = req.note() == null || req.note().isBlank() ? null : req.note().trim();
         if (note != null && note.length() > MAX_NOTE_LENGTH) {
