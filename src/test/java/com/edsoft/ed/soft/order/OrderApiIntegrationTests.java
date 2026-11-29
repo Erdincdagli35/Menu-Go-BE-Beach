@@ -331,6 +331,92 @@ class OrderApiIntegrationTests {
         assertEquals(0, orderRepository.count());
     }
 
+
+    // ---- additional validation and error-contract boundaries ----
+
+    @Test
+    void nullRequestBodyReturnsStructuredBadRequest() throws Exception {
+        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.messages[0]").value("Request body is required"));
+        assertEquals(0, orderRepository.count());
+    }
+
+    @Test
+    void nonPositiveOrMissingProductIdsAreRejectedWithoutPersistence() throws Exception {
+        List<String> invalidLines = List.of(
+                "[{\"productId\":0,\"quantity\":1}]",
+                "[{\"productId\":-7,\"quantity\":1}]",
+                "[{\"productId\":null,\"quantity\":1}]"
+        );
+        for (String items : invalidLines) {
+            mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+                            .content(order("T1", items)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.messages").isArray());
+        }
+        assertEquals(0, orderRepository.count());
+    }
+
+    @Test
+    void noteAndTableCodeLengthBoundariesAreNormalized() throws Exception {
+        String note = "n".repeat(500);
+        String tableCode = "T".repeat(40);
+        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tableCode\":\"" + tableCode + "\",\"note\":\"" + note
+                                + "\",\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tableCode").value("T".repeat(32)))
+                .andExpect(jsonPath("$.note").value(note));
+
+        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tableCode\":\"  \",\"note\":\"  \",\"items\":[{\"productId\":"
+                                + coffeeId + ",\"quantity\":1}]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tableCode").doesNotExist())
+                .andExpect(jsonPath("$.note").doesNotExist());
+        assertEquals(2, orderRepository.count());
+    }
+
+    @Test
+    void unsupportedContentTypeReturnsStructured415() throws Exception {
+        mvc.perform(post("/api/orders").contentType(MediaType.TEXT_PLAIN)
+                        .content("{\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.status").value(415))
+                .andExpect(jsonPath("$.messages[0]").value("Content-Type must be application/json"));
+        assertEquals(0, orderRepository.count());
+    }
+
+    @Test
+    void cancellationIsAllowedFromNewButTerminalOrdersCannotMoveAgain() throws Exception {
+        Long id = createOrderId();
+        Admin admin = login();
+        String url = "/api/orders/" + id + "/status";
+
+        mvc.perform(admin(put(url), admin).content("{\"status\":\"CANCELLED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+        mvc.perform(admin(put(url), admin).content("{\"status\":\"PREPARING\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.messages").isArray());
+        assertEquals(OrderStatus.CANCELLED, orderRepository.findById(id).orElseThrow().getStatus());
+    }
+
+    @Test
+    void adminOrderListRejectsPaginationLowerAndUpperBoundaries() throws Exception {
+        Admin admin = login();
+        mvc.perform(get("/api/orders").session(admin.session).param("page", "-1"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/orders").session(admin.session).param("size", "0"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/orders").session(admin.session).param("size", "101"))
+                .andExpect(status().isBadRequest());
+    }
+
     // ---- helpers ----
 
     private Long createOrderId() throws Exception {
