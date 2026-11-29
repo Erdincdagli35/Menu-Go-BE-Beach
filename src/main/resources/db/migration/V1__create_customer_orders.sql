@@ -1,6 +1,7 @@
--- Order tables for the BeachMenu order backend (PostgreSQL).
--- The app currently uses spring.jpa.hibernate.ddl-auto=update, which creates the same
--- schema automatically. This script is the reviewable/manual equivalent; it is idempotent.
+-- Order tables for the BeachMenu order backend (PostgreSQL), applied by Flyway at startup.
+-- Fresh database: creates the tables. Database already created by Hibernate ddl-auto=update: every
+-- statement is IF NOT EXISTS, so existing tables and rows are left untouched (never dropped/recreated).
+-- Do not edit after release (Flyway checksums it); add a new V<n> migration instead.
 CREATE TABLE IF NOT EXISTS customer_orders (
     id            BIGSERIAL PRIMARY KEY,
     table_code    VARCHAR(32),

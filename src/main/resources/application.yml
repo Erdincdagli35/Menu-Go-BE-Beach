@@ -15,6 +15,16 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
 
+  # Versioned schema changes live in src/main/resources/db/migration (Flyway default location) and run at
+  # startup BEFORE Hibernate. Existing databases (JPA-created tables, no flyway_schema_history) are baselined
+  # at version 0, so V1 and V2 still run; both are idempotent and never drop or recreate tables.
+  # An empty database is not baselined: V1 then V2 run in order.
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: "0"
+    locations: classpath:db/migration
+
   jpa:
     hibernate:
       ddl-auto: update

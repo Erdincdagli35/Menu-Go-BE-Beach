@@ -19,10 +19,9 @@ import java.util.List;
 /**
  * Real embedded Tomcat (MockMvc does not perform the container ERROR dispatch that caused the reported 403)
  * against a database whose customer_orders.table_code is still NOT NULL, like the deployed Railway Postgres.
+ * Subclasses decide how the legacy schema gets there and whether Flyway runs.
  */
 @TestPropertySource(properties = {
-        "spring.sql.init.mode=always",
-        "spring.sql.init.schema-locations=classpath:legacy-schema/customer_orders_not_null.sql",
         "spring.jpa.hibernate.ddl-auto=update",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
