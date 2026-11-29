@@ -158,4 +158,4 @@ Assessment: both secrets are potentially exposed and should be treated as compro
 
 ## 8. Test evidence
 
-`mvn -B test` on this branch: 35 tests, 0 failures (AuthSecurityIntegrationTests 9, MenuGoApplicationTests 1, SessionCookieFlagsTests 1, CorsOriginValidationTests 2, ErrorDispatchTests 1, ExistingDatabaseMigrationTests 3, FreshDatabaseMigrationTests 2, OrderApiIntegrationTests 17, BeachMenuServiceTest 6). `mvn -B -DskipTests package` builds `demo-0.0.1-SNAPSHOT.jar`.
+`mvn -B test` on this branch: 42 tests, 0 failures (AuthSecurityIntegrationTests 9, MenuGoApplicationTests 1, SessionCookieFlagsTests 1, CorsOriginValidationTests 2, ErrorDispatchTests 1, ExistingDatabaseMigrationTests 3, FreshDatabaseMigrationTests 2, OrderApiIntegrationTests 17, BeachMenuServiceTest 6). `mvn -B -DskipTests package` builds `demo-0.0.1-SNAPSHOT.jar`.
