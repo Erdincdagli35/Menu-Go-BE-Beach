@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
-        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.jpa.hibernate.ddl-auto=update",
         "app.security.admin.username=admin",
         "app.security.admin.password=StrongTestPassword123!",
         "app.cors.allowed-origins=http://localhost:4200",
@@ -278,6 +278,57 @@ class OrderApiIntegrationTests {
         mvc.perform(options("/api/orders").header("Origin", "https://attacker.example")
                         .header("Access-Control-Request-Method", "POST"))
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    // ---- anonymous QR-menu contract (reported 403 regression) ----
+
+    @Test
+    void anonymousPostWithBrowserHeadersCreatesOrderWithoutSessionOrCookie() throws Exception {
+        // exactly what the QR menu sends: JSON + allowed Origin, no cookie, no session, no CSRF header, no tableCode
+        mvc.perform(post("/api/orders").header("Origin", "http://localhost:4200")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:4200"))
+                .andExpect(header().doesNotExist("Set-Cookie"))
+                .andExpect(request().sessionAttributeDoesNotExist("SPRING_SECURITY_CONTEXT"))
+                .andExpect(jsonPath("$.status").value("NEW"));
+        assertEquals(1, orderRepository.count());
+    }
+
+    @Test
+    void anonymousStatusUpdateWithoutSessionOrCsrfIsForbidden() throws Exception {
+        Long id = createOrderId();
+        mvc.perform(put("/api/orders/" + id + "/status").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"PREPARING\"}"))
+                .andExpect(status().isForbidden());
+        assertEquals(OrderStatus.NEW, orderRepository.findById(id).orElseThrow().getStatus());
+    }
+
+    @Test
+    void csrfExemptionIsLimitedToPostOrders() throws Exception {
+        // other state-changing routes stay protected without CSRF/auth
+        mvc.perform(post("/api/orders/1/status").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/menu/create").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/orders/1")).andExpect(status().isForbidden());
+        // admin session without CSRF token cannot PUT (covered in statusUpdateRequiresAdminSessionAndCsrf)
+    }
+
+    @Test
+    void corsPreflightForPostOrdersIsAllowedOnlyForConfiguredOrigin() throws Exception {
+        mvc.perform(options("/api/orders").header("Origin", "http://localhost:4200")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:4200"));
+        // actual POST from an origin outside the allow-list is rejected by CORS and persists nothing
+        mvc.perform(post("/api/orders").header("Origin", "https://attacker.example")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}"))
+                .andExpect(status().isForbidden());
+        assertEquals(0, orderRepository.count());
     }
 
     // ---- helpers ----
