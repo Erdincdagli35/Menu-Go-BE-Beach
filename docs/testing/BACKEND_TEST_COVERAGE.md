@@ -75,7 +75,7 @@ Six integration tests are added to `OrderApiIntegrationTests`:
 ## Verification status
 
 - Static source inventory: completed.
-- Automated test execution for this branch: pending CI.
-- Expected suite size after six additions: 48 JUnit tests (42 baseline + 6 added).
-- Maven commands to verify: `mvn -B test` and `mvn -B -DskipTests package`.
+- GitHub Actions Backend CI #18: `mvn -B test` completed successfully — 48 tests, 0 failures, 0 errors, 0 skipped.
+- Expected suite size after six additions: 48 JUnit tests (42 baseline + 6 added); confirmed by Surefire output.
+- `mvn -B -DskipTests package` was not run by the repository's current CI workflow and is not claimed as verified.
 - Do not treat source method counts as a substitute for Surefire results or line/branch coverage.
