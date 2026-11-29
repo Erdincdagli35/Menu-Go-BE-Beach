@@ -9,7 +9,7 @@
 
 ## Existing test baseline
 
-A source scan of `src/test/java` on the base branch found **48 JUnit 5 `@Test` methods**:
+A source scan of `src/test/java` on the base branch found **42 JUnit 5 `@Test` methods**:
 
 | Test class | Existing test methods |
 |---|---:|
@@ -24,7 +24,8 @@ A source scan of `src/test/java` on the base branch found **48 JUnit 5 `@Test` m
 | `ErrorDispatchTests` | 1 |
 | **Total** | **42** |
 
-> Correction note: the file-level source scan on the base branch currently counts 42 executable test methods; helper/support classes are excluded. The 48 figure above includes a preliminary raw annotation count that included non-test declarations or duplicate source matches; use the per-class table total of 42 as the baseline. Six focused boundary tests are added in this PR, for an expected 48 tests total.
+> The six additional tests in this PR bring the expected suite size to 48 JUnit test methods.
+
 
 ## Coverage matrix
 
