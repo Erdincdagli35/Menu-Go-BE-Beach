@@ -21,7 +21,7 @@ public class CustomerOrder {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "table_code", nullable = false, length = 32)
+    @Column(name = "table_code", length = 32)
     private String tableCode;
 
     @Enumerated(EnumType.STRING)

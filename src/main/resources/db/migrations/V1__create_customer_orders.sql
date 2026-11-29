@@ -3,7 +3,7 @@
 -- schema automatically. This script is the reviewable/manual equivalent; it is idempotent.
 CREATE TABLE IF NOT EXISTS customer_orders (
     id            BIGSERIAL PRIMARY KEY,
-    table_code    VARCHAR(32)    NOT NULL,
+    table_code    VARCHAR(32),
     status        VARCHAR(16)    NOT NULL,
     note          VARCHAR(500),
     total_amount  NUMERIC(12, 2) NOT NULL,
