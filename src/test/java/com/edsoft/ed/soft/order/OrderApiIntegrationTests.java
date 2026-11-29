@@ -1,0 +1,292 @@
+package com.edsoft.ed.soft.order;
+
+import com.edsoft.ed.soft.model.BeachCategory;
+import com.edsoft.ed.soft.model.BeachMenuItems;
+import com.edsoft.ed.soft.model.MenuItemTranslation;
+import com.edsoft.ed.soft.repository.MenuRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:orders;DB_CLOSE_DELAY=-1;MODE=PostgreSQL",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "app.security.admin.username=admin",
+        "app.security.admin.password=StrongTestPassword123!",
+        "app.cors.allowed-origins=http://localhost:4200",
+        "server.servlet.session.cookie.secure=false"
+})
+@AutoConfigureMockMvc
+class OrderApiIntegrationTests {
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired MenuRepository menuRepository;
+    @Autowired OrderRepository orderRepository;
+
+    @Autowired org.springframework.transaction.support.TransactionTemplate tx;
+    Long coffeeId;
+    Long burgerId;
+    Long soldOutId;
+
+    @BeforeEach
+    void seed() {
+        orderRepository.deleteAll();
+        coffeeId = product("Kahve", "Coffee", "12.50", false).getId();
+        burgerId = product("Burger", "Burger", "100.00", false).getId();
+        soldOutId = product("Bitti", "Sold out", "5.00", true).getId();
+    }
+
+    private BeachMenuItems product(String tr, String en, String price, boolean outOfStock) {
+        BeachMenuItems p = new BeachMenuItems();
+        p.setBeachCategory(BeachCategory.HotDrinks);
+        p.setPrice(new BigDecimal(price));
+        p.setOutOfStock(outOfStock);
+        MenuItemTranslation a = new MenuItemTranslation();
+        a.setLang("TR"); a.setName(tr); a.setDescription("d"); a.setMenuItem(p);
+        MenuItemTranslation b = new MenuItemTranslation();
+        b.setLang("EN"); b.setName(en); b.setDescription("d"); b.setMenuItem(p);
+        p.setTranslations(new java.util.ArrayList<>(List.of(a, b)));
+        return menuRepository.save(p);
+    }
+
+    private MvcResult place(String body) throws Exception {
+        return mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+    }
+
+    private String order(String table, String items) {
+        return "{\"tableCode\":\"" + table + "\",\"items\":" + items + "}";
+    }
+
+    // ---- creation & totals ----
+
+    @Test
+    void publicCreateComputesTotalsServerSideAndSnapshotsProduct() throws Exception {
+        String body = "{\"tableCode\":\"T-12\",\"lang\":\"EN\",\"total\":0.01,\"totalAmount\":0.01,"
+                + "\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":2,\"price\":0.01,\"name\":\"hack\"},"
+                + "{\"productId\":" + burgerId + ",\"quantity\":1,\"unitPrice\":1}]}";
+        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("NEW"))
+                .andExpect(jsonPath("$.tableCode").value("T-12"))
+                .andExpect(jsonPath("$.totalAmount").value(125.00))
+                .andExpect(jsonPath("$.items[0].productName").value("Coffee"))
+                .andExpect(jsonPath("$.items[0].unitPrice").value(12.50))
+                .andExpect(jsonPath("$.items[0].lineTotal").value(25.00))
+                .andExpect(jsonPath("$.items[1].lineTotal").value(100.00));
+        assertEquals(1, orderRepository.count());
+    }
+
+    @Test
+    void snapshotDoesNotChangeWhenProductIsLaterEdited() throws Exception {
+        MvcResult r = place(order("A1", "[{\"productId\":" + coffeeId + ",\"quantity\":1}]"));
+        assertEquals(201, r.getResponse().getStatus());
+        Long id = json.readTree(r.getResponse().getContentAsString()).get("id").asLong();
+
+        tx.executeWithoutResult(s -> {
+            BeachMenuItems p = menuRepository.findById(coffeeId).orElseThrow();
+            p.setPrice(new BigDecimal("99.00"));
+            p.getTranslations().get(0).setName("Renamed");
+            menuRepository.save(p);
+        });
+
+        tx.executeWithoutResult(s -> {
+            CustomerOrder stored = orderRepository.findById(id).orElseThrow();
+            assertEquals(0, new BigDecimal("12.50").compareTo(stored.getItems().get(0).getUnitPrice()));
+            assertEquals("Kahve", stored.getItems().get(0).getProductName());
+            assertEquals(0, new BigDecimal("12.50").compareTo(stored.getTotalAmount()));
+        });
+    }
+
+    @Test
+    void duplicateProductLinesAreMerged() throws Exception {
+        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+                        .content(order("T1", "[{\"productId\":" + coffeeId + ",\"quantity\":2},{\"productId\":" + coffeeId + ",\"quantity\":3}]")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].quantity").value(5))
+                .andExpect(jsonPath("$.totalAmount").value(62.50));
+    }
+
+    // ---- validation ----
+
+    @Test
+    void invalidRequestsAreRejectedAndNothingIsPersisted() throws Exception {
+        String c = String.valueOf(coffeeId);
+        List<String> bad400 = List.of(
+                order("T1", "[]"),
+                "{\"tableCode\":\"T1\"}",
+                order("T1", "null"),
+                order("", "[{\"productId\":" + c + ",\"quantity\":1}]"),
+                "{\"items\":[{\"productId\":" + c + ",\"quantity\":1}]}",
+                order("bad table!", "[{\"productId\":" + c + ",\"quantity\":1}]"),
+                order("T1", "[{\"productId\":" + c + ",\"quantity\":0}]"),
+                order("T1", "[{\"productId\":" + c + ",\"quantity\":-1}]"),
+                order("T1", "[{\"productId\":" + c + ",\"quantity\":21}]"),
+                order("T1", "[{\"productId\":" + c + ",\"quantity\":12},{\"productId\":" + c + ",\"quantity\":12}]"),
+                order("T1", "[{\"productId\":" + c + "}]"),
+                order("T1", "[{\"quantity\":1}]"),
+                order("T1", "[null]"),
+                order("T1", "[{\"productId\":" + c + ",\"quantity\":\"abc\"}]"),
+                "{\"tableCode\":\"T1\",\"note\":\"" + "x".repeat(501) + "\",\"items\":[{\"productId\":" + c + ",\"quantity\":1}]}",
+                "{not json",
+                "[]"
+        );
+        for (String body : bad400) {
+            mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.messages").isArray());
+        }
+        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+        assertEquals(0, orderRepository.count());
+    }
+
+    @Test
+    void unknownAndUnavailableProductsAreRejected() throws Exception {
+        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+                        .content(order("T1", "[{\"productId\":999999,\"quantity\":1}]")))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.messages[0]").value("Product 999999 does not exist"));
+        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+                        .content(order("T1", "[{\"productId\":" + coffeeId + ",\"quantity\":1},{\"productId\":" + soldOutId + ",\"quantity\":1}]")))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.messages[0]").value("Product " + soldOutId + " is not available"));
+        assertEquals(0, orderRepository.count());
+    }
+
+    @Test
+    void maximumQuantityIsAccepted() throws Exception {
+        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+                        .content(order("T1", "[{\"productId\":" + coffeeId + ",\"quantity\":20}]")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.totalAmount").value(250.00));
+    }
+
+    // ---- authorization ----
+
+    @Test
+    void anonymousCannotListOrUpdate() throws Exception {
+        mvc.perform(get("/api/orders")).andExpect(status().isForbidden());
+        Csrf csrf = csrf();
+        mvc.perform(put("/api/orders/1/status").session(csrf.session).header("X-XSRF-TOKEN", csrf.token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"PREPARING\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminCanListFilterAndPage() throws Exception {
+        place(order("T1", "[{\"productId\":" + coffeeId + ",\"quantity\":1}]"));
+        place(order("T2", "[{\"productId\":" + burgerId + ",\"quantity\":1}]"));
+        Admin admin = login();
+        mvc.perform(get("/api/orders").session(admin.session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].tableCode").value("T2"))
+                .andExpect(jsonPath("$.content[1].tableCode").value("T1"));
+        mvc.perform(get("/api/orders").session(admin.session).param("status", "READY"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get("/api/orders").session(admin.session).param("size", "1"))
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.totalPages").value(2));
+        mvc.perform(get("/api/orders").session(admin.session).param("status", "bogus"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/orders").session(admin.session).param("size", "1000"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/orders").session(admin.session).param("page", "x"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void statusUpdateRequiresAdminSessionAndCsrf() throws Exception {
+        Long id = createOrderId();
+        Admin admin = login();
+        mvc.perform(put("/api/orders/" + id + "/status").session(admin.session)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"PREPARING\"}"))
+                .andExpect(status().isForbidden());
+        assertEquals(OrderStatus.NEW, orderRepository.findById(id).orElseThrow().getStatus());
+
+        mvc.perform(admin(put("/api/orders/" + id + "/status"), admin).content("{\"status\":\"preparing\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PREPARING"));
+        assertEquals(OrderStatus.PREPARING, orderRepository.findById(id).orElseThrow().getStatus());
+    }
+
+    @Test
+    void statusTransitionsAreEnforced() throws Exception {
+        Long id = createOrderId();
+        Admin admin = login();
+        String url = "/api/orders/" + id + "/status";
+        mvc.perform(admin(put(url), admin).content("{\"status\":\"DELIVERED\"}")).andExpect(status().isConflict());
+        mvc.perform(admin(put(url), admin).content("{\"status\":\"PREPARING\"}")).andExpect(status().isOk());
+        mvc.perform(admin(put(url), admin).content("{\"status\":\"READY\"}")).andExpect(status().isOk());
+        mvc.perform(admin(put(url), admin).content("{\"status\":\"DELIVERED\"}")).andExpect(status().isOk());
+        mvc.perform(admin(put(url), admin).content("{\"status\":\"CANCELLED\"}")).andExpect(status().isConflict());
+        mvc.perform(admin(put(url), admin).content("{\"status\":\"nope\"}")).andExpect(status().isBadRequest());
+        mvc.perform(admin(put(url), admin).content("{}")).andExpect(status().isBadRequest());
+        mvc.perform(admin(put(url), admin).content("{bad")).andExpect(status().isBadRequest());
+        mvc.perform(admin(put("/api/orders/999999/status"), admin).content("{\"status\":\"PREPARING\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void corsAllowsConfiguredOriginForOrders() throws Exception {
+        mvc.perform(options("/api/orders/1/status").header("Origin", "http://localhost:4200")
+                        .header("Access-Control-Request-Method", "PUT"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:4200"))
+                .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+        mvc.perform(options("/api/orders").header("Origin", "https://attacker.example")
+                        .header("Access-Control-Request-Method", "POST"))
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    // ---- helpers ----
+
+    private Long createOrderId() throws Exception {
+        MvcResult r = place(order("T9", "[{\"productId\":" + coffeeId + ",\"quantity\":1}]"));
+        return json.readTree(r.getResponse().getContentAsString()).get("id").asLong();
+    }
+
+    private MockHttpServletRequestBuilder admin(MockHttpServletRequestBuilder b, Admin a) {
+        return b.session(a.session).header("X-XSRF-TOKEN", a.token).contentType(MediaType.APPLICATION_JSON);
+    }
+
+    private record Csrf(MockHttpSession session, String token) {}
+    private record Admin(MockHttpSession session, String token) {}
+
+    private Csrf csrf() throws Exception {
+        MvcResult r = mvc.perform(get("/api/auth/csrf")).andExpect(status().isOk()).andReturn();
+        JsonNode n = json.readTree(r.getResponse().getContentAsString());
+        return new Csrf((MockHttpSession) r.getRequest().getSession(false), n.get("token").asText());
+    }
+
+    private Admin login() throws Exception {
+        Csrf c = csrf();
+        MvcResult r = mvc.perform(post("/api/auth/login").session(c.session).header("X-XSRF-TOKEN", c.token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"admin\",\"password\":\"StrongTestPassword123!\"}"))
+                .andExpect(status().isOk()).andReturn();
+        MockHttpSession s = (MockHttpSession) r.getRequest().getSession(false);
+        assertNotNull(s);
+        return new Admin(s, c.token);
+    }
+}

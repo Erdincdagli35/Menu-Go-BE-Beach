@@ -1,0 +1,170 @@
+package com.edsoft.ed.soft.order;
+
+import com.edsoft.ed.soft.model.BeachMenuItems;
+import com.edsoft.ed.soft.model.MenuItemTranslation;
+import com.edsoft.ed.soft.repository.MenuRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+@Service
+public class OrderService {
+    public static final int MAX_QUANTITY = 20;
+    public static final int MAX_LINES = 50;
+    public static final int MAX_NOTE_LENGTH = 500;
+    static final Pattern TABLE_CODE = Pattern.compile("^[A-Za-z0-9_-]{1,32}$");
+
+    private final OrderRepository orderRepository;
+    private final MenuRepository menuRepository;
+
+    public OrderService(OrderRepository orderRepository, MenuRepository menuRepository) {
+        this.orderRepository = orderRepository;
+        this.menuRepository = menuRepository;
+    }
+
+    @Transactional
+    public OrderDtos.OrderResponse create(OrderDtos.CreateOrderRequest req) {
+        if (req == null) {
+            throw new OrderException(HttpStatus.BAD_REQUEST, "Request body is required");
+        }
+        List<String> errors = new ArrayList<>();
+        String tableCode = req.tableCode() == null ? "" : req.tableCode().trim();
+        if (!TABLE_CODE.matcher(tableCode).matches()) {
+            errors.add("tableCode is required (1-32 chars: letters, digits, '-' or '_')");
+        }
+        String note = req.note() == null || req.note().isBlank() ? null : req.note().trim();
+        if (note != null && note.length() > MAX_NOTE_LENGTH) {
+            errors.add("note must be at most " + MAX_NOTE_LENGTH + " characters");
+        }
+        if (req.items() == null || req.items().isEmpty()) {
+            errors.add("items must contain at least one product");
+        } else if (req.items().size() > MAX_LINES) {
+            errors.add("items must contain at most " + MAX_LINES + " lines");
+        }
+
+        // merge duplicate products, validating each line
+        Map<Long, Integer> quantities = new LinkedHashMap<>();
+        if (errors.isEmpty()) {
+            for (int i = 0; i < req.items().size(); i++) {
+                OrderDtos.Line line = req.items().get(i);
+                if (line == null || line.productId() == null || line.productId() <= 0) {
+                    errors.add("items[" + i + "].productId is required");
+                    continue;
+                }
+                if (line.quantity() == null || line.quantity() < 1 || line.quantity() > MAX_QUANTITY) {
+                    errors.add("items[" + i + "].quantity must be between 1 and " + MAX_QUANTITY);
+                    continue;
+                }
+                quantities.merge(line.productId(), line.quantity(), Integer::sum);
+            }
+            quantities.forEach((id, q) -> {
+                if (q > MAX_QUANTITY) {
+                    errors.add("total quantity for product " + id + " must be at most " + MAX_QUANTITY);
+                }
+            });
+        }
+        if (!errors.isEmpty()) {
+            throw new OrderException(HttpStatus.BAD_REQUEST, errors);
+        }
+
+        Map<Long, BeachMenuItems> products = new LinkedHashMap<>();
+        menuRepository.findAllById(quantities.keySet()).forEach(p -> products.put(p.getId(), p));
+        for (Long id : quantities.keySet()) {
+            BeachMenuItems p = products.get(id);
+            if (p == null) {
+                errors.add("Product " + id + " does not exist");
+            } else if (p.isOutOfStock() || p.getPrice() == null || p.getPrice().signum() < 0) {
+                errors.add("Product " + id + " is not available");
+            }
+        }
+        if (!errors.isEmpty()) {
+            throw new OrderException(HttpStatus.UNPROCESSABLE_ENTITY, errors);
+        }
+
+        Instant now = Instant.now();
+        CustomerOrder order = new CustomerOrder();
+        order.setTableCode(tableCode);
+        order.setNote(note);
+        order.setStatus(OrderStatus.NEW);
+        order.setCreatedAt(now);
+        order.setUpdatedAt(now);
+        BigDecimal total = BigDecimal.ZERO;
+        for (Map.Entry<Long, Integer> e : quantities.entrySet()) {
+            BeachMenuItems p = products.get(e.getKey());
+            BigDecimal unit = p.getPrice().setScale(2, RoundingMode.HALF_UP);
+            BigDecimal lineTotal = unit.multiply(BigDecimal.valueOf(e.getValue()));
+            CustomerOrderItem item = new CustomerOrderItem();
+            item.setOrder(order);
+            item.setProductId(p.getId());
+            item.setProductName(snapshotName(p, req.lang()));
+            item.setUnitPrice(unit);
+            item.setQuantity(e.getValue());
+            item.setLineTotal(lineTotal);
+            order.getItems().add(item);
+            total = total.add(lineTotal);
+        }
+        order.setTotalAmount(total);
+        return OrderDtos.OrderResponse.from(orderRepository.save(order));
+    }
+
+    @Transactional(readOnly = true)
+    public OrderDtos.PageResponse list(String status, int page, int size) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new OrderException(HttpStatus.BAD_REQUEST, "page must be >= 0 and size between 1 and 100");
+        }
+        PageRequest pr = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+        Page<CustomerOrder> result = status == null || status.isBlank()
+                ? orderRepository.findAll(pr)
+                : orderRepository.findByStatus(parseStatus(status), pr);
+        return new OrderDtos.PageResponse(result.map(OrderDtos.OrderResponse::from).getContent(),
+                result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
+    }
+
+    @Transactional
+    public OrderDtos.OrderResponse updateStatus(Long id, OrderDtos.StatusUpdateRequest req) {
+        if (req == null || req.status() == null || req.status().isBlank()) {
+            throw new OrderException(HttpStatus.BAD_REQUEST, "status is required");
+        }
+        OrderStatus next = parseStatus(req.status());
+        CustomerOrder order = orderRepository.findById(id)
+                .orElseThrow(() -> new OrderException(HttpStatus.NOT_FOUND, "Order " + id + " not found"));
+        if (!order.getStatus().allowedNext().contains(next)) {
+            throw new OrderException(HttpStatus.CONFLICT,
+                    "Cannot change status from " + order.getStatus() + " to " + next);
+        }
+        order.setStatus(next);
+        order.setUpdatedAt(Instant.now());
+        return OrderDtos.OrderResponse.from(order);
+    }
+
+    private OrderStatus parseStatus(String value) {
+        try {
+            return OrderStatus.valueOf(value.trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            throw new OrderException(HttpStatus.BAD_REQUEST,
+                    "status must be one of NEW, PREPARING, READY, DELIVERED, CANCELLED");
+        }
+    }
+
+    private String snapshotName(BeachMenuItems p, String lang) {
+        String wanted = lang == null || lang.isBlank() ? "TR" : lang.trim();
+        MenuItemTranslation t = p.getTranslations().stream()
+                .filter(x -> x.getLang() != null && x.getLang().equalsIgnoreCase(wanted))
+                .findFirst()
+                .orElseGet(() -> p.getTranslations().stream().findFirst().orElse(null));
+        String name = t == null ? null : t.getName();
+        return name == null || name.isBlank() ? "Product " + p.getId() : name;
+    }
+}
