@@ -133,6 +133,56 @@ class AuthSecurityIntegrationTests {
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
 
+    @Test
+    void logoutInvalidatesSessionAndRequiresCsrf() throws Exception {
+        CsrfSession csrf = obtainCsrf();
+        MvcResult login = mockMvc.perform(post("/api/auth/login")
+                        .session(csrf.session())
+                        .header("X-XSRF-TOKEN", csrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"admin\",\"password\":\"StrongTestPassword123!\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        MockHttpSession session = (MockHttpSession) login.getRequest().getSession(false);
+        assertNotNull(session);
+
+        // Logout without the CSRF token is refused and the session stays usable.
+        mockMvc.perform(post("/api/auth/logout").session(session)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/orders").session(session)).andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/auth/logout").session(session).header("X-XSRF-TOKEN", csrf.token()))
+                .andExpect(status().isNoContent());
+        org.junit.jupiter.api.Assertions.assertTrue(session.isInvalid(), "logout must invalidate the HTTP session");
+        mockMvc.perform(get("/api/orders").session(session)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anonymousAndCsrfOnlyCallsCannotUpdateOrDeleteMenuItems() throws Exception {
+        CsrfSession csrf = obtainCsrf();
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/menu/1")
+                        .session(csrf.session()).header("X-XSRF-TOKEN", csrf.token())
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/menu/1")
+                        .session(csrf.session()).header("X-XSRF-TOKEN", csrf.token()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void sessionIdChangesOnLogin() throws Exception {
+        CsrfSession csrf = obtainCsrf();
+        String before = csrf.session().getId();
+        MvcResult login = mockMvc.perform(post("/api/auth/login")
+                        .session(csrf.session())
+                        .header("X-XSRF-TOKEN", csrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"admin\",\"password\":\"StrongTestPassword123!\"}"))
+                .andExpect(status().isOk())
+                .andReturn();
+        org.junit.jupiter.api.Assertions.assertNotEquals(before, login.getRequest().getSession(false).getId(),
+                "session id must be rotated on login (session fixation)");
+    }
+
     private CsrfSession obtainCsrf() throws Exception {
         MvcResult result = mockMvc.perform(get("/api/auth/csrf"))
                 .andExpect(status().isOk())
