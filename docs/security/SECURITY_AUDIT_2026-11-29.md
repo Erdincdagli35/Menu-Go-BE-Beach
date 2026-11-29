@@ -4,7 +4,7 @@
 - Auditor: Kuzey
 - Base: `origin/test` @ `803819c` (includes merged PR #21: Flyway migrations and anonymous-order 403 fix)
 - Branch: `security/audit-auth-session-cors-csrf-db-20261129`
-- Method: static review of the code on `test`, plus automated tests run locally against H2 and an embedded Tomcat. No Railway variables were read, no live service was queried, nothing was rotated, rewritten, merged or deployed.
+- Method: static review of the code on `test`, automated tests against H2 and embedded Tomcat, plus read-only Railway service metadata (environment names, source branches, private endpoint names and variable *names* only). No Railway variable values, DB values, logs or live app/DB queries were accessed. Nothing was rotated, rewritten, merged or deployed.
 - No secret values appear in this document. Secret-shaped findings are reported by commit, path and type only.
 
 Status legend: **VERIFIED** = demonstrated by a test or by reading the code at the cited line. **NOT VERIFIABLE** = depends on live Railway state this audit did not and should not read; the safe way to check is given.
@@ -95,6 +95,7 @@ See section 6. Potentially exposed; owner-led rotation recommended immediately. 
 | Item | Finding | Status |
 |---|---|---|
 | Config source | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` env vars, no defaults (`application.yml:14-16`); startup fails if missing. Docs reference Railway variables of the `Postgres` service. `.env.example` holds placeholders only. | VERIFIED |
+| Railway deployment wiring | The project currently exposes only an environment named `production`; both FE and BE service metadata point to source branch `test`. The BE has private endpoint `menu-go-be-beach`, and Postgres has private endpoint `postgres`. This is platform metadata, not proof of the live `DB_URL` host. **HIGH operational risk:** merging into `test` can update the environment named `production`; separate/rename environments or change branch wiring before relying on branch names as deployment isolation. | VERIFIED from Railway service metadata |
 | Which host | Docs use `${{Postgres.PGHOST}}` (private networking). The committed historical URL used the public proxy. Which one the live `DB_URL` uses is not known. | NOT VERIFIABLE |
 | TLS | No `sslmode` in code or docs; the pgjdbc default is `sslmode=prefer`, so it will use TLS if the server offers it but does not require it or verify the certificate. | Code VERIFIED; live DB TLS NOT VERIFIABLE |
 | Pool and timeouts | No Hikari settings in `application.yml`: Spring defaults (max 10 connections, 30s connection timeout, 30m max lifetime). No socket or login timeout in the URL. | VERIFIED |
