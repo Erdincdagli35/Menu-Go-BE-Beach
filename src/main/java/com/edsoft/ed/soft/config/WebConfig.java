@@ -70,6 +70,10 @@ public class WebConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/csrf", "/api/auth/login").permitAll()
+                        // Spring Boot forwards unhandled exceptions to /error (an ERROR dispatch that passes through
+                        // this chain again). Without this, any 500 on a public endpoint is rewritten to an
+                        // anonymous 403, hiding the real failure. /error only renders the error body.
+                        .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/menu/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/orders").permitAll()
                         .anyRequest().hasRole("ADMIN"))

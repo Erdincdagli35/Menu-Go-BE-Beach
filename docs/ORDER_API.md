@@ -49,11 +49,12 @@ All errors from these endpoints:
 | Code | When |
 |---|---|
 | 400 | malformed JSON, missing/empty `items`, quantity out of 1-20, bad `status`/`page`/`size` |
-| 401/403 | not logged in as ADMIN, or missing/invalid CSRF token |
+| 401/403 | `GET`/`PUT` without an ADMIN session, `PUT` without a CSRF token, or an `Origin` outside `APP_CORS_ALLOWED_ORIGINS` ("Invalid CORS request"). Never returned for `POST /api/orders` because of a server error |
+| 500 | unexpected server/database failure (e.g. a legacy `NOT NULL table_code`); returned as 500, not disguised as 403 |
 | 404 | order id not found (status update) |
 | 409 | status transition not allowed |
 | 415 | Content-Type is not JSON |
 | 422 | well-formed order referencing a nonexistent or out-of-stock product (all offending ids listed) |
 
 ## Database
-Tables `customer_orders` and `customer_order_items`. The app uses `ddl-auto: update`, which creates them on startup; the equivalent reviewable SQL is `src/main/resources/db/migrations/V1__create_customer_orders.sql` (no migration tool exists in the repo, so it is not run automatically). `table_code` is nullable: `ddl-auto: update` does not drop an existing NOT NULL, so databases created earlier must run `V2__customer_orders_table_code_optional.sql` once (`ALTER TABLE customer_orders ALTER COLUMN table_code DROP NOT NULL`). Existing rows are untouched. `product_id` is a plain reference (no FK) so deleting a menu item keeps order history.
+Tables `customer_orders` and `customer_order_items`. The app uses `ddl-auto: update`, which creates them on startup; the equivalent reviewable SQL is `src/main/resources/db/migrations/V1__create_customer_orders.sql` (no migration tool exists in the repo, so it is not run automatically). `table_code` is nullable: `ddl-auto: update` does not drop an existing NOT NULL, so databases created earlier must run `V2__customer_orders_table_code_optional.sql` once (`ALTER TABLE customer_orders ALTER COLUMN table_code DROP NOT NULL`). Existing rows are untouched. The application also runs that same idempotent statement at startup (`OrderSchemaRepair`; disable with `app.schema.relax-table-code=false`), so a database created by the earlier order feature heals itself on the next deploy; if it cannot (e.g. insufficient privileges) it logs a warning naming the SQL file. `product_id` is a plain reference (no FK) so deleting a menu item keeps order history.

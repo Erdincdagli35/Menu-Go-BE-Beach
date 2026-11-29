@@ -24,7 +24,16 @@ The existing database contract remains `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD
 | `POST /api/auth/logout` | Authenticated ADMIN + CSRF |
 | `GET /api/menu/**` | Public read-only menu access |
 | `POST /api/menu/**`, `PUT /api/menu/**`, `DELETE /api/menu/**` | Authenticated ADMIN + CSRF |
+| `POST /api/orders` | Public and CSRF-exempt (anonymous QR customers); CORS allow-list still applies. Only this method+path is exempt |
+| `GET /api/orders`, `PUT /api/orders/{id}/status` | Authenticated ADMIN (PUT also needs CSRF) |
+| `/error` | Public (renders the error body only) |
 | Other endpoints | Authenticated ADMIN |
+
+### Why `/error` is public (anonymous 403 that was really a 500)
+
+Spring Boot forwards an unhandled exception to `/error` as a container ERROR dispatch, and Spring Security filters that dispatch again. With `anyRequest().hasRole("ADMIN")`, `/error` was denied for anonymous callers, so any 500 on a public endpoint was rewritten into an empty 403. This is what the QR menu showed as "Oturumunuz yetkili degil": `POST /api/orders` passed security, then failed inserting into a Postgres table whose `table_code` was still `NOT NULL`, and the resulting 500 came back as 403. Permitting `/error` returns the true status. It does not open any route: protected routes are still denied before the controller runs. Regression tests: `LegacySchemaWithRepairTests`, `LegacySchemaWithoutRepairTests` (real embedded Tomcat; MockMvc does not do the ERROR dispatch) and the anonymous cases in `OrderApiIntegrationTests`.
+
+Diagnosis tip: a 403 with an empty body on an endpoint that should be public usually hides a 500; check the deploy logs for the exception at the same timestamp.
 
 A successful login rotates the session identifier. The session cookie is HttpOnly, Secure in production, SameSite=None for credentialed cross-origin frontend requests, and expires after 30 minutes of inactivity.
 
