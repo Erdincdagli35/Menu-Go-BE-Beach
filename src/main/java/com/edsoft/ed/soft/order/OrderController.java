@@ -1,0 +1,36 @@
+package com.edsoft.ed.soft.order;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/orders")
+public class OrderController {
+    private final OrderService orderService;
+
+    public OrderController(OrderService orderService) {
+        this.orderService = orderService;
+    }
+
+    /** Public: customers create orders from the QR menu. */
+    @PostMapping
+    public ResponseEntity<OrderDtos.OrderResponse> create(@RequestBody(required = false) OrderDtos.CreateOrderRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(orderService.create(request));
+    }
+
+    /** ADMIN only. */
+    @GetMapping
+    public OrderDtos.PageResponse list(@RequestParam(required = false) String status,
+                                       @RequestParam(defaultValue = "0") int page,
+                                       @RequestParam(defaultValue = "20") int size) {
+        return orderService.list(status, page, size);
+    }
+
+    /** ADMIN only (+ CSRF). */
+    @PutMapping("/{id}/status")
+    public OrderDtos.OrderResponse updateStatus(@PathVariable Long id,
+                                                @RequestBody(required = false) OrderDtos.StatusUpdateRequest request) {
+        return orderService.updateStatus(id, request);
+    }
+}
