@@ -74,7 +74,7 @@ public class WebConfig {
                         // this chain again). Without this, any 500 on a public endpoint is rewritten to an
                         // anonymous 403, hiding the real failure. /error only renders the error body.
                         .requestMatchers("/error").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/menu/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/menu/**", "/api/public/**", "/api/orders/public/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/orders").permitAll()
                         .anyRequest().hasRole("ADMIN"))
                 .logout(logout -> logout.logoutUrl("/api/auth/logout")
@@ -91,7 +91,7 @@ public class WebConfig {
         List<String> origins = parseAllowedOrigins(allowedOrigins);
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN", "X-Requested-With", "Accept"));
+        config.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN", "X-Requested-With", "Accept", "X-Order-Tracking-Token"));
         config.setExposedHeaders(List.of("X-XSRF-TOKEN"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);

@@ -19,6 +19,13 @@ public class OrderController {
         return ResponseEntity.status(HttpStatus.CREATED).body(orderService.create(request));
     }
 
+    /** Public read-only tracking, scoped to one order by a separate high-entropy capability. */
+    @GetMapping("/public/{id}/status")
+    public OrderDtos.TrackedOrderResponse track(@PathVariable Long id,
+            @RequestHeader(value = "X-Order-Tracking-Token", required = false) String token) {
+        return orderService.track(id, token);
+    }
+
     /** ADMIN only. */
     @GetMapping
     public OrderDtos.PageResponse list(@RequestParam(required = false) String status,
