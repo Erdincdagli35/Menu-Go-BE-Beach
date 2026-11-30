@@ -75,18 +75,33 @@ public class DataLoader {
                         createItem("Bira Tabağı", "Patates, çerez, kızartmalardan oluşan tabak", "Beer Plate", "Mixed snacks plate for beer", "400", BeachCategory.Snacks)
                 );
 
-                items.forEach(item -> {
-                    String turkishName = item.getTranslations().stream()
-                            .filter(translation -> "TR".equals(translation.getLang()))
-                            .map(MenuItemTranslation::getName)
-                            .findFirst()
-                            .orElse(null);
-                    item.setImageUrl(PRODUCT_IMAGES.get(turkishName));
-                });
-
                 itemRepository.saveAll(items);
             }
+
+            applyDefaultImagesToExistingItems();
         };
+    }
+
+    private void applyDefaultImagesToExistingItems() {
+        List<BeachMenuItems> existingItems = itemRepository.findAllWithTranslations();
+        existingItems.forEach(item -> {
+            if (item.getImageUrl() != null && !item.getImageUrl().isBlank()) {
+                return;
+            }
+
+            String turkishName = item.getTranslations().stream()
+                    .filter(translation -> "TR".equals(translation.getLang()))
+                    .map(MenuItemTranslation::getName)
+                    .findFirst()
+                    .orElse(null);
+
+            String imageUrl = PRODUCT_IMAGES.get(turkishName);
+            if (imageUrl != null) {
+                item.setImageUrl(imageUrl);
+            }
+        });
+
+        itemRepository.saveAll(existingItems);
     }
 
     private BeachMenuItems createItem(
