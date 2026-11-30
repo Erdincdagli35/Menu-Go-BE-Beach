@@ -23,7 +23,7 @@ FROM (VALUES
     ('Hamburger', 'https://images.pexels.com/photos/3219609/pexels-photo-3219609.jpeg?auto=compress&cs=tinysrgb&w=900'),
     ('Cheese Hamburger', 'https://images.pexels.com/photos/7764699/pexels-photo-7764699.jpeg?auto=compress&cs=tinysrgb&w=900'),
     ('Patates', 'https://images.pexels.com/photos/5378423/pexels-photo-5378423.jpeg?auto=compress&cs=tinysrgb&w=900'),
-    ('Sigara Böreği', 'https://images.pexels.com/photos/8290008/pexels-photo-8290008.jpeg?auto=compress&cs=tinysrgb&w=900'),
+    ('Sigara Böreği', 'https://images.pexels.com/photos/38356213/pexels-photo-38356213.jpeg?auto=compress&cs=tinysrgb&w=900'),
     ('Bira Tabağı', 'https://images.pexels.com/photos/33929953/pexels-photo-33929953.jpeg?auto=compress&cs=tinysrgb&w=900')
 ) AS image_map(tr_name, image_url),
 items_translation AS translation
