@@ -109,7 +109,6 @@ class BeachMenuServiceTest {
     void updateRejectsNonHttpsImageUrl() {
         BeachMenuItems updated = new BeachMenuItems();
         updated.setImageUrl("javascript:alert(1)");
-        when(menuRepository.findOneById(21L)).thenReturn(item);
         assertThrows(IllegalArgumentException.class, () -> service.update(21L, updated));
         verify(menuRepository, never()).save(any());
     }
