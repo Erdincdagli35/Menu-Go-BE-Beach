@@ -40,50 +40,22 @@ public class BeachMenuItems {
     @Column(nullable = false)
     private BeachCategory beachCategory;
 
-    /**
-     * The production items table requires this flag to be non-null.
-     * New menu items start in stock unless explicitly marked otherwise.
-     */
     @Column(name = "out_of_stock", nullable = false)
     private boolean outOfStock = false;
 
-    public Long getId() {
-        return Id;
-    }
+    @Column(name = "image_url", length = 2048)
+    private String imageUrl;
 
-    public void setId(Long id) {
-        Id = id;
-    }
-
-    public BeachCategory getBeachCategory() {
-        return beachCategory;
-    }
-
-    public void setBeachCategory(BeachCategory beachCategory) {
-        this.beachCategory = beachCategory;
-    }
-
-    public BigDecimal getPrice() {
-        return price;
-    }
-
-    public void setPrice(BigDecimal price) {
-        this.price = price;
-    }
-
-    public List<MenuItemTranslation> getTranslations() {
-        return translations;
-    }
-
-    public void setTranslations(List<MenuItemTranslation> translations) {
-        this.translations = translations;
-    }
-
-    public boolean isOutOfStock() {
-        return outOfStock;
-    }
-
-    public void setOutOfStock(boolean outOfStock) {
-        this.outOfStock = outOfStock;
-    }
+    public Long getId() { return Id; }
+    public void setId(Long id) { Id = id; }
+    public BeachCategory getBeachCategory() { return beachCategory; }
+    public void setBeachCategory(BeachCategory beachCategory) { this.beachCategory = beachCategory; }
+    public BigDecimal getPrice() { return price; }
+    public void setPrice(BigDecimal price) { this.price = price; }
+    public List<MenuItemTranslation> getTranslations() { return translations; }
+    public void setTranslations(List<MenuItemTranslation> translations) { this.translations = translations; }
+    public boolean isOutOfStock() { return outOfStock; }
+    public void setOutOfStock(boolean outOfStock) { this.outOfStock = outOfStock; }
+    public String getImageUrl() { return imageUrl; }
+    public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
 }
