@@ -12,10 +12,36 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 @Component
 @RequiredArgsConstructor
 public class DataLoader {
+
+    private static final Map<String, String> PRODUCT_IMAGES = Map.ofEntries(
+            Map.entry("Çay", "https://images.pexels.com/photos/35386135/pexels-photo-35386135.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Türk Kahvesi", "https://images.pexels.com/photos/30571885/pexels-photo-30571885.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Nescafe", "https://www.nescafe.com/no/sites/default/files/2023-11/SBU_Nescafe_Product-Desc_Desktop-Mobile_Classic-2_205210398_1680by1240px_220606_1.jpg"),
+            Map.entry("Küçük Su", "https://images.pexels.com/photos/9550784/pexels-photo-9550784.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Büyük Su", "https://images.pexels.com/photos/25216812/pexels-photo-25216812.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Soğuk Kahve Çeşitleri", "https://images.pexels.com/photos/35633449/pexels-photo-35633449.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Soda", "https://images.pexels.com/photos/4222707/pexels-photo-4222707.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Ayran", "https://images.pexels.com/photos/18142603/pexels-photo-18142603.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Soğuk İçecekler", "https://images.pexels.com/photos/37617226/pexels-photo-37617226.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Ev Yapımı Limonata", "https://images.pexels.com/photos/25328043/pexels-photo-25328043.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Red Bull", "https://images.pexels.com/photos/17423286/pexels-photo-17423286.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Tuborg", "https://images.pexels.com/photos/7421851/pexels-photo-7421851.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Carlsberg", "https://images.pexels.com/photos/4336734/pexels-photo-4336734.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Sol", "https://images.pexels.com/photos/4955258/pexels-photo-4955258.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Kaşarlı Tost", "https://images.pexels.com/photos/14773001/pexels-photo-14773001.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Karışık Tost", "https://images.pexels.com/photos/5836767/pexels-photo-5836767.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Gözleme Çeşitleri", "https://images.pexels.com/photos/14777154/pexels-photo-14777154.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Hamburger", "https://images.pexels.com/photos/3219609/pexels-photo-3219609.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Cheese Hamburger", "https://images.pexels.com/photos/7764699/pexels-photo-7764699.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Patates", "https://images.pexels.com/photos/5378423/pexels-photo-5378423.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Sigara Böreği", "https://images.pexels.com/photos/8290008/pexels-photo-8290008.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Bira Tabağı", "https://images.pexels.com/photos/33929953/pexels-photo-33929953.jpeg?auto=compress&cs=tinysrgb&w=900")
+    );
 
     @Autowired
     public MenuRepository itemRepository;
@@ -23,99 +49,40 @@ public class DataLoader {
     @Bean
     public CommandLineRunner seed() {
         return args -> {
-
             if (itemRepository.count() == 0) {
-
                 List<BeachMenuItems> items = List.of(
-
-                        createItem("Çay", "Demleme siyah çay",
-                                "Tea", "Brewed black tea",
-                                "50", BeachCategory.HotDrinks),
-
-                        createItem("Türk Kahvesi", "Klasik Türk kahvesi",
-                                "Turkish Coffee", "Traditional Turkish coffee",
-                                "100", BeachCategory.HotDrinks),
-
-                        createItem("Nescafe", "Hazır granül kahve",
-                                "Nescafe", "Instant granulated coffee",
-                                "150", BeachCategory.HotDrinks),
-
-                        createItem("Küçük Su", "330 ml su",
-                                "Small Water", "330 ml bottled water",
-                                "50", BeachCategory.HotDrinks),
-
-                        createItem("Büyük Su", "1 lt su",
-                                "Large Water", "1 liter bottled water",
-                                "100", BeachCategory.HotDrinks),
-
-                        createItem("Soğuk Kahve Çeşitleri", "Buzlu kahve çeşitleri",
-                                "Iced Coffee Varieties", "Cold coffee drinks with ice",
-                                "200", BeachCategory.ColdDrinks),
-
-                        createItem("Soda", "Doğal maden suyu",
-                                "Soda", "Sparkling mineral water",
-                                "100", BeachCategory.ColdDrinks),
-
-                        createItem("Ayran", "Yoğurttan yapılan geleneksel içecek",
-                                "Ayran", "Traditional yogurt-based beverage",
-                                "100", BeachCategory.ColdDrinks),
-
-                        createItem("Soğuk İçecekler", "Soğuk içecek çeşitleri",
-                                "Cold Drinks", "Cold drink varieties",
-                                "150", BeachCategory.ColdDrinks),
-
-                        createItem("Ev Yapımı Limonata", "Taze sıkılmış limonlu içecek",
-                                "Homemade Lemonade", "Freshly squeezed lemon drink",
-                                "100", BeachCategory.ColdDrinks),
-
-                        createItem("Red Bull", "Enerji içeceği",
-                                "Red Bull", "Energy drink",
-                                "150", BeachCategory.ColdDrinks),
-
-                        createItem("Tuborg", "Şişe bira (50cl)",
-                                "Tuborg", "Bottled beer (50cl)",
-                                "250", BeachCategory.Beer),
-
-                        createItem("Carlsberg", "Şişe bira (50cl)",
-                                "Carlsberg", "Bottled beer (50cl)",
-                                "250", BeachCategory.Beer),
-
-                        createItem("Sol", "Meksika usulü bira (33cl)",
-                                "Sol", "Mexican-style ale beer (33cl)",
-                                "250", BeachCategory.Beer),
-
-                        createItem("Kaşarlı Tost", "Kaşar peyniri ile hazırlanan sıcak sandviç",
-                                "Toast with Cheese", "Hot sandwich with melted cheese",
-                                "200", BeachCategory.Sandawichs),
-
-                        createItem("Karışık Tost", "Sucuk, salam ve kaşar içeren sandviç",
-                                "Mixed Toast", "Hot sandwich with sausage, salami and cheese",
-                                "300", BeachCategory.Sandawichs),
-
-                        createItem("Gözleme Çeşitleri", "Peynirli, patatesli, ıspanaklı gözlemeler",
-                                "Stuffed Flatbreads", "Varieties filled with cheese, potato, or spinach",
-                                "300", BeachCategory.Snacks),
-
-                        createItem("Hamburger", "Izgara köfte ile klasik hamburger",
-                                "Hamburger", "Grilled beef patty in bun",
-                                "450", BeachCategory.Burgers),
-
-                        createItem("Cheese Hamburger", "Cheddar peynirli hamburger",
-                                "Cheeseburger", "Hamburger with melted cheddar",
-                                "500", BeachCategory.Burgers),
-
-                        createItem("Patates", "Kızartılmış patates",
-                                "French Fries", "Deep-fried potato sticks",
-                                "200", BeachCategory.Snacks),
-
-                        createItem("Sigara Böreği", "Peynirli ince yufka böreği",
-                                "Cigar Pastry", "Fried pastry filled with cheese",
-                                "200", BeachCategory.Snacks),
-
-                        createItem("Bira Tabağı", "Patates, çerez, kızartmalardan oluşan tabak",
-                                "Beer Plate", "Mixed snacks plate for beer",
-                                "400", BeachCategory.Snacks)
+                        createItem("Çay", "Demleme siyah çay", "Tea", "Brewed black tea", "50", BeachCategory.HotDrinks),
+                        createItem("Türk Kahvesi", "Klasik Türk kahvesi", "Turkish Coffee", "Traditional Turkish coffee", "100", BeachCategory.HotDrinks),
+                        createItem("Nescafe", "Hazır granül kahve", "Nescafe", "Instant granulated coffee", "150", BeachCategory.HotDrinks),
+                        createItem("Küçük Su", "330 ml su", "Small Water", "330 ml bottled water", "50", BeachCategory.HotDrinks),
+                        createItem("Büyük Su", "1 lt su", "Large Water", "1 liter bottled water", "100", BeachCategory.HotDrinks),
+                        createItem("Soğuk Kahve Çeşitleri", "Buzlu kahve çeşitleri", "Iced Coffee Varieties", "Cold coffee drinks with ice", "200", BeachCategory.ColdDrinks),
+                        createItem("Soda", "Doğal maden suyu", "Soda", "Sparkling mineral water", "100", BeachCategory.ColdDrinks),
+                        createItem("Ayran", "Yoğurttan yapılan geleneksel içecek", "Ayran", "Traditional yogurt-based beverage", "100", BeachCategory.ColdDrinks),
+                        createItem("Soğuk İçecekler", "Soğuk içecek çeşitleri", "Cold Drinks", "Cold drink varieties", "150", BeachCategory.ColdDrinks),
+                        createItem("Ev Yapımı Limonata", "Taze sıkılmış limonlu içecek", "Homemade Lemonade", "Freshly squeezed lemon drink", "100", BeachCategory.ColdDrinks),
+                        createItem("Red Bull", "Enerji içeceği", "Red Bull", "Energy drink", "150", BeachCategory.ColdDrinks),
+                        createItem("Tuborg", "Şişe bira (50cl)", "Tuborg", "Bottled beer (50cl)", "250", BeachCategory.Beer),
+                        createItem("Carlsberg", "Şişe bira (50cl)", "Carlsberg", "Bottled beer (50cl)", "250", BeachCategory.Beer),
+                        createItem("Sol", "Meksika usulü bira (33cl)", "Sol", "Mexican-style ale beer (33cl)", "250", BeachCategory.Beer),
+                        createItem("Kaşarlı Tost", "Kaşar peyniri ile hazırlanan sıcak sandviç", "Toast with Cheese", "Hot sandwich with melted cheese", "200", BeachCategory.Sandawichs),
+                        createItem("Karışık Tost", "Sucuk, salam ve kaşar içeren sandviç", "Mixed Toast", "Hot sandwich with sausage, salami and cheese", "300", BeachCategory.Sandawichs),
+                        createItem("Gözleme Çeşitleri", "Peynirli, patatesli, ıspanaklı gözlemeler", "Stuffed Flatbreads", "Varieties filled with cheese, potato, or spinach", "300", BeachCategory.Snacks),
+                        createItem("Hamburger", "Izgara köfte ile klasik hamburger", "Hamburger", "Grilled beef patty in bun", "450", BeachCategory.Burgers),
+                        createItem("Cheese Hamburger", "Cheddar peynirli hamburger", "Cheeseburger", "Hamburger with melted cheddar", "500", BeachCategory.Burgers),
+                        createItem("Patates", "Kızartılmış patates", "French Fries", "Deep-fried potato sticks", "200", BeachCategory.Snacks),
+                        createItem("Sigara Böreği", "Peynirli ince yufka böreği", "Cigar Pastry", "Fried pastry filled with cheese", "200", BeachCategory.Snacks),
+                        createItem("Bira Tabağı", "Patates, çerez, kızartmalardan oluşan tabak", "Beer Plate", "Mixed snacks plate for beer", "400", BeachCategory.Snacks)
                 );
+
+                items.forEach(item -> {
+                    String turkishName = item.getTranslations().stream()
+                            .filter(translation -> "TR".equals(translation.getLang()))
+                            .map(MenuItemTranslation::getName)
+                            .findFirst()
+                            .orElse(null);
+                    item.setImageUrl(PRODUCT_IMAGES.get(turkishName));
+                });
 
                 itemRepository.saveAll(items);
             }
@@ -134,13 +101,8 @@ public class DataLoader {
         item.setPrice(new BigDecimal(price));
         item.setBeachCategory(category);
 
-        item.getTranslations().add(new MenuItemTranslation(
-                "TR", trName, trDesc, item
-        ));
-
-        item.getTranslations().add(new MenuItemTranslation(
-                "EN", enName, enDesc, item
-        ));
+        item.getTranslations().add(new MenuItemTranslation("TR", trName, trDesc, item));
+        item.getTranslations().add(new MenuItemTranslation("EN", enName, enDesc, item));
 
         return item;
     }
