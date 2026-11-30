@@ -24,6 +24,10 @@ public class CustomerOrder {
     @Column(name = "table_code", length = 32)
     private String tableCode;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "location_id")
+    private VenueLocation location;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private OrderStatus status = OrderStatus.NEW;

@@ -41,6 +41,7 @@ class OrderApiIntegrationTests {
     @Autowired ObjectMapper json;
     @Autowired MenuRepository menuRepository;
     @Autowired OrderRepository orderRepository;
+    @Autowired LocationService locationService;
 
     @Autowired org.springframework.transaction.support.TransactionTemplate tx;
     Long coffeeId;
@@ -415,6 +416,33 @@ class OrderApiIntegrationTests {
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/orders").session(admin.session).param("size", "101"))
                 .andExpect(status().isBadRequest());
+    }
+
+
+    @Test
+    void qrLocationAndTrackingTokenAreIsolatedAndRevocable() throws Exception {
+        OrderDtos.LocationCreatedResponse location = locationService.create("Şemsiye 01", "UMBRELLA");
+        String body = "{\"locationToken\":\"" + location.qrToken() + "\",\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}";
+        MvcResult created = mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.locationName").value("Şemsiye 01"))
+                .andExpect(jsonPath("$.trackingToken").isNotEmpty())
+                .andReturn();
+        JsonNode response = json.readTree(created.getResponse().getContentAsString());
+        long orderId = response.get("id").asLong();
+        String tracking = response.get("trackingToken").asText();
+
+        mvc.perform(get("/api/orders/public/" + orderId + "/status").header("X-Order-Tracking-Token", tracking))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(orderId))
+                .andExpect(jsonPath("$.status").value("NEW"));
+        mvc.perform(get("/api/orders/public/" + (orderId + 999) + "/status").header("X-Order-Tracking-Token", tracking))
+                .andExpect(status().isNotFound());
+
+        locationService.deactivate(location.id());
+        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"locationToken\":\"" + location.qrToken() + "\",\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}"))
+                .andExpect(status().isNotFound());
     }
 
     // ---- helpers ----

@@ -8,23 +8,29 @@ public final class OrderDtos {
     private OrderDtos() {}
 
     /** Prices/totals sent by clients are ignored: unknown JSON fields are dropped. */
-    public record CreateOrderRequest(String tableCode, String lang, String note, List<Line> items) {}
+    public record CreateOrderRequest(String tableCode, String lang, String note, List<Line> items, String locationToken) {}
 
     public record Line(Long productId, Integer quantity) {}
 
     public record StatusUpdateRequest(String status) {}
 
+    public record CreateLocationRequest(String displayName, String locationType) {}
+    public record LocationResponse(Long id, String displayName, String locationType) {}
+    public record LocationCreatedResponse(Long id, String displayName, String locationType, String qrToken) {}
+    public record TrackedOrderResponse(Long id, OrderStatus status, Instant createdAt, Instant updatedAt) {}
+
     public record ItemResponse(Long id, Long productId, String productName,
                                BigDecimal unitPrice, int quantity, BigDecimal lineTotal) {}
 
-    public record OrderResponse(Long id, String tableCode, OrderStatus status, String note,
+    public record OrderResponse(Long id, String tableCode, String locationName, OrderStatus status, String note,
                                 BigDecimal totalAmount, Instant createdAt, Instant updatedAt,
-                                List<ItemResponse> items) {
-        static OrderResponse from(CustomerOrder o) {
-            return new OrderResponse(o.getId(), o.getTableCode(), o.getStatus(), o.getNote(),
-                    o.getTotalAmount(), o.getCreatedAt(), o.getUpdatedAt(),
+                                List<ItemResponse> items, String trackingToken) {
+        static OrderResponse from(CustomerOrder o) { return from(o, null); }
+        static OrderResponse from(CustomerOrder o, String trackingToken) {
+            return new OrderResponse(o.getId(), o.getTableCode(), o.getLocation() == null ? null : o.getLocation().getDisplayName(),
+                    o.getStatus(), o.getNote(), o.getTotalAmount(), o.getCreatedAt(), o.getUpdatedAt(),
                     o.getItems().stream().map(i -> new ItemResponse(i.getId(), i.getProductId(),
-                            i.getProductName(), i.getUnitPrice(), i.getQuantity(), i.getLineTotal())).toList());
+                            i.getProductName(), i.getUnitPrice(), i.getQuantity(), i.getLineTotal())).toList(), trackingToken);
         }
     }
 

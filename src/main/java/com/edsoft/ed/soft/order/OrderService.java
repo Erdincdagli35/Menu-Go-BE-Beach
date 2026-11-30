@@ -27,10 +27,15 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
     private final MenuRepository menuRepository;
+    private final LocationQrTokenRepository locationTokens;
+    private final OrderTrackingTokenRepository trackingTokens;
 
-    public OrderService(OrderRepository orderRepository, MenuRepository menuRepository) {
+    public OrderService(OrderRepository orderRepository, MenuRepository menuRepository,
+                        LocationQrTokenRepository locationTokens, OrderTrackingTokenRepository trackingTokens) {
         this.orderRepository = orderRepository;
         this.menuRepository = menuRepository;
+        this.locationTokens = locationTokens;
+        this.trackingTokens = trackingTokens;
     }
 
     @Transactional
@@ -95,6 +100,13 @@ public class OrderService {
 
         Instant now = Instant.now();
         CustomerOrder order = new CustomerOrder();
+        if (req.locationToken() != null && !req.locationToken().isBlank()) {
+            if (req.locationToken().length() > 128) throw new OrderException(HttpStatus.NOT_FOUND, "Location QR is invalid");
+            LocationQrToken qr = locationTokens.findByTokenHashAndActiveTrueAndRevokedAtIsNull(OrderTokenSupport.hash(req.locationToken()))
+                    .orElseThrow(() -> new OrderException(HttpStatus.NOT_FOUND, "Location QR is invalid or revoked"));
+            if (!qr.getLocation().isActive()) throw new OrderException(HttpStatus.NOT_FOUND, "Location is inactive");
+            order.setLocation(qr.getLocation());
+        }
         order.setTableCode(tableCode);
         order.setNote(note);
         order.setStatus(OrderStatus.NEW);
@@ -116,7 +128,26 @@ public class OrderService {
             total = total.add(lineTotal);
         }
         order.setTotalAmount(total);
-        return OrderDtos.OrderResponse.from(orderRepository.save(order));
+        CustomerOrder saved = orderRepository.save(order);
+        String rawTrackingToken = OrderTokenSupport.newToken();
+        OrderTrackingToken tracking = new OrderTrackingToken();
+        tracking.setOrder(saved);
+        tracking.setTokenHash(OrderTokenSupport.hash(rawTrackingToken));
+        tracking.setCreatedAt(now);
+        tracking.setExpiresAt(now.plusSeconds(60L * 60 * 24 * 7));
+        trackingTokens.save(tracking);
+        return OrderDtos.OrderResponse.from(saved, rawTrackingToken);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderDtos.TrackedOrderResponse track(Long orderId, String rawToken) {
+        if (rawToken == null || rawToken.isBlank() || rawToken.length() > 128)
+            throw new OrderException(HttpStatus.NOT_FOUND, "Order tracking credential is invalid");
+        OrderTrackingToken token = trackingTokens.findByTokenHashAndRevokedAtIsNullAndExpiresAtAfter(OrderTokenSupport.hash(rawToken), Instant.now())
+                .filter(t -> t.getOrder().getId().equals(orderId))
+                .orElseThrow(() -> new OrderException(HttpStatus.NOT_FOUND, "Order tracking credential is invalid"));
+        CustomerOrder order = token.getOrder();
+        return new OrderDtos.TrackedOrderResponse(order.getId(), order.getStatus(), order.getCreatedAt(), order.getUpdatedAt());
     }
 
     @Transactional(readOnly = true)
