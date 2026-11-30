@@ -65,7 +65,9 @@ public class BeachMenuService {
         BeachMenuItems existing = getById(id);
         existing.setPrice(updatedItem.getPrice());
         existing.setBeachCategory(updatedItem.getBeachCategory());
-        existing.setImageUrl(updatedItem.getImageUrl());
+        if (updatedItem.getImageUrl() != null) {
+            existing.setImageUrl(updatedItem.getImageUrl());
+        }
         existing.getTranslations().clear();
         if (updatedItem.getTranslations() != null) {
             updatedItem.getTranslations().forEach(t -> {
