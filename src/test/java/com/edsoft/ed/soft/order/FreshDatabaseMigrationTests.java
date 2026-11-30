@@ -48,11 +48,10 @@ class FreshDatabaseMigrationTests {
         assertEquals(List.of("1", "2", "3"), history.stream().map(r -> String.valueOf(r.get("version"))).toList(), history.toString());
         assertTrue(history.stream().allMatch(r -> "SQL".equals(r.get("type")) && Boolean.TRUE.equals(r.get("success"))),
                 history.toString());
-    }
-
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'VENUE_LOCATIONS'", Integer.class));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'ORDER_TRACKING_TOKENS'", Integer.class));
     }
+
 
     @Test
     void tableCodeIsNullableAndAnonymousOrderWorks() throws Exception {
