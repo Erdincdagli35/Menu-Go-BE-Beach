@@ -39,7 +39,7 @@ public class DataLoader {
             Map.entry("Hamburger", "https://images.pexels.com/photos/3219609/pexels-photo-3219609.jpeg?auto=compress&cs=tinysrgb&w=900"),
             Map.entry("Cheese Hamburger", "https://images.pexels.com/photos/7764699/pexels-photo-7764699.jpeg?auto=compress&cs=tinysrgb&w=900"),
             Map.entry("Patates", "https://images.pexels.com/photos/5378423/pexels-photo-5378423.jpeg?auto=compress&cs=tinysrgb&w=900"),
-            Map.entry("Sigara Böreği", "https://images.pexels.com/photos/8290008/pexels-photo-8290008.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Sigara Böreği", "https://images.pexels.com/photos/38356213/pexels-photo-38356213.jpeg?auto=compress&cs=tinysrgb&w=900"),
             Map.entry("Bira Tabağı", "https://images.pexels.com/photos/33929953/pexels-photo-33929953.jpeg?auto=compress&cs=tinysrgb&w=900")
     );
 
