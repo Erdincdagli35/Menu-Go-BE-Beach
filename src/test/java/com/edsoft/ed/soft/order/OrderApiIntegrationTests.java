@@ -328,7 +328,7 @@ class OrderApiIntegrationTests {
                         .header("Access-Control-Request-Method", "GET")
                         .header("Access-Control-Request-Headers", "x-order-tracking-token"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Access-Control-Allow-Headers", org.hamcrest.Matchers.containsString("X-Order-Tracking-Token")));
+                .andExpect(header().string("Access-Control-Allow-Headers", org.hamcrest.Matchers.containsString("x-order-tracking-token")));
         // actual POST from an origin outside the allow-list is rejected by CORS and persists nothing
         mvc.perform(post("/api/orders").header("Origin", "https://attacker.example")
                         .contentType(MediaType.APPLICATION_JSON)
