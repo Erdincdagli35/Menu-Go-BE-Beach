@@ -24,7 +24,7 @@ The initial Beach menu catalog uses an individual image URL per product. The ima
 | Hamburger | [Pexels / publisher](https://www.pexels.com/photo/hamburger-sandwich-in-close-up-view-3219609/) | Engin Akyurt |
 | Cheese Hamburger | [Pexels / publisher](https://www.pexels.com/photo/a-close-up-shot-of-a-hamburger-7764699/) | Taha Samet Arslan |
 | Patates | [Pexels / publisher](https://www.pexels.com/photo/french-fries-in-stainless-steel-basket-5378423/) | Engin Akyurt |
-| Sigara Böreği | [Pexels / publisher](https://www.pexels.com/photo/a-close-up-shot-of-uncooked-baklava-in-a-bowl-8290008/) | Meruyert Gonullu |
+| Sigara Böreği | [Pexels / publisher](https://www.pexels.com/tr-tr/fotograf/susam-tohumlu-altin-turk-boregi-yakin-plan-38356213/) | Meruyert Gonullu |
 | Bira Tabağı | [Pexels / publisher](https://www.pexels.com/photo/refreshing-beer-with-appetizing-snacks-on-sunlit-table-33929953/) | Furkan Alakoç |
 
 Pexels images are identified on their source pages as free to use under the Pexels License. The NESCAFÉ image is linked from the brand's official site. Some generic beverage/beer photographs illustrate the drink type rather than the exact retail package or label.
