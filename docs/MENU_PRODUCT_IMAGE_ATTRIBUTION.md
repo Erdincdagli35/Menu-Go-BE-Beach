@@ -6,7 +6,7 @@ The initial Beach menu catalog uses an individual image URL per product. The ima
 |---|---|---|
 | Çay | [Pexels / publisher](https://www.pexels.com/photo/traditional-turkish-tea-in-tulip-glass-35386135/) | Efe Burak Baydar |
 | Türk Kahvesi | [Pexels / publisher](https://www.pexels.com/photo/turkish-coffee-with-water-on-a-wooden-table-30571885/) | yasminizm |
-| Nescafe | [Pexels / publisher](https://www.nescafe.com/no/kaffekultur/kaffekunnskap/hvordan-lages-nescafe) | NESCAFÉ |
+| Nescafe | [Official NESCAFÉ site](https://www.nescafe.com/no/kaffekultur/kaffekunnskap/hvordan-lages-nescafe) | NESCAFÉ |
 | Küçük Su | [Pexels / publisher](https://www.pexels.com/photo/a-bottle-of-water-in-close-up-shot-9550784/) | S. von Hoerst |
 | Büyük Su | [Pexels / publisher](https://www.pexels.com/photo/cup-of-coffee-and-a-bottle-of-water-25216812/) | Esra Afşar |
 | Soğuk Kahve Çeşitleri | [Pexels / publisher](https://www.pexels.com/photo/iced-coffee-with-water-bottle-on-outdoor-table-35633449/) | Thới Nam Cao |
@@ -24,7 +24,7 @@ The initial Beach menu catalog uses an individual image URL per product. The ima
 | Hamburger | [Pexels / publisher](https://www.pexels.com/photo/hamburger-sandwich-in-close-up-view-3219609/) | Engin Akyurt |
 | Cheese Hamburger | [Pexels / publisher](https://www.pexels.com/photo/a-close-up-shot-of-a-hamburger-7764699/) | Taha Samet Arslan |
 | Patates | [Pexels / publisher](https://www.pexels.com/photo/french-fries-in-stainless-steel-basket-5378423/) | Engin Akyurt |
-| Sigara Böreği | [Pexels / publisher](https://www.pexels.com/tr-tr/fotograf/susam-tohumlu-altin-turk-boregi-yakin-plan-38356213/) | Meruyert Gonullu |
+| Sigara Böreği | [Pexels / publisher](https://www.pexels.com/tr-tr/fotograf/susam-tohumlu-altin-turk-boregi-yakin-plan-38356213/) | Doğan Alpaslan Demir |
 | Bira Tabağı | [Pexels / publisher](https://www.pexels.com/photo/refreshing-beer-with-appetizing-snacks-on-sunlit-table-33929953/) | Furkan Alakoç |
 
 Pexels images are identified on their source pages as free to use under the Pexels License. The NESCAFÉ image is linked from the brand's official site. Some generic beverage/beer photographs illustrate the drink type rather than the exact retail package or label.
