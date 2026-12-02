@@ -29,10 +29,10 @@ public class DataLoader {
             Map.entry("Ayran", "https://images.pexels.com/photos/18142603/pexels-photo-18142603.jpeg?auto=compress&cs=tinysrgb&w=900"),
             Map.entry("Soğuk İçecekler", "https://images.pexels.com/photos/37617226/pexels-photo-37617226.jpeg?auto=compress&cs=tinysrgb&w=900"),
             Map.entry("Ev Yapımı Limonata", "https://images.pexels.com/photos/25328043/pexels-photo-25328043.jpeg?auto=compress&cs=tinysrgb&w=900"),
-            Map.entry("Red Bull", "https://images.pexels.com/photos/17423286/pexels-photo-17423286.jpeg?auto=compress&cs=tinysrgb&w=900"),
-            Map.entry("Tuborg", "https://images.pexels.com/photos/7421851/pexels-photo-7421851.jpeg?auto=compress&cs=tinysrgb&w=900"),
-            Map.entry("Carlsberg", "https://images.pexels.com/photos/4336734/pexels-photo-4336734.jpeg?auto=compress&cs=tinysrgb&w=900"),
-            Map.entry("Sol", "https://images.pexels.com/photos/4955258/pexels-photo-4955258.jpeg?auto=compress&cs=tinysrgb&w=900"),
+            Map.entry("Red Bull", "https://www.myamericanshop.be/cdn/shop/files/red-bull-energy-drink-original-90162602-1144822501.png?v=1741298347"),
+            Map.entry("Tuborg", "https://app.trolleymate.co.uk/store_items/16451778675927e5aa29008e3a4f33b9f894fa3b172f7.jpg"),
+            Map.entry("Carlsberg", "https://static.ab.gr/medias/sys_master/products/h3f/hc6/10154502717470.jpg"),
+            Map.entry("Sol", "https://camperdowncellars.com.au/cdn/shop/products/SolCerveza_2048x.png?v=1679959978"),
             Map.entry("Kaşarlı Tost", "https://images.pexels.com/photos/14773001/pexels-photo-14773001.jpeg?auto=compress&cs=tinysrgb&w=900"),
             Map.entry("Karışık Tost", "https://images.pexels.com/photos/5836767/pexels-photo-5836767.jpeg?auto=compress&cs=tinysrgb&w=900"),
             Map.entry("Gözleme Çeşitleri", "https://images.pexels.com/photos/14777154/pexels-photo-14777154.jpeg?auto=compress&cs=tinysrgb&w=900"),
@@ -41,6 +41,13 @@ public class DataLoader {
             Map.entry("Patates", "https://images.pexels.com/photos/5378423/pexels-photo-5378423.jpeg?auto=compress&cs=tinysrgb&w=900"),
             Map.entry("Sigara Böreği", "https://images.pexels.com/photos/38356213/pexels-photo-38356213.jpeg?auto=compress&cs=tinysrgb&w=900"),
             Map.entry("Bira Tabağı", "https://images.pexels.com/photos/33929953/pexels-photo-33929953.jpeg?auto=compress&cs=tinysrgb&w=900")
+    );
+
+    private static final java.util.Set<String> LEGACY_BRANDED_IMAGE_URLS = java.util.Set.of(
+            "https://images.pexels.com/photos/17423286/pexels-photo-17423286.jpeg?auto=compress&cs=tinysrgb&w=900",
+            "https://images.pexels.com/photos/7421851/pexels-photo-7421851.jpeg?auto=compress&cs=tinysrgb&w=900",
+            "https://images.pexels.com/photos/4336734/pexels-photo-4336734.jpeg?auto=compress&cs=tinysrgb&w=900",
+            "https://images.pexels.com/photos/4955258/pexels-photo-4955258.jpeg?auto=compress&cs=tinysrgb&w=900"
     );
 
     @Autowired
@@ -85,19 +92,23 @@ public class DataLoader {
     private void applyDefaultImagesToExistingItems() {
         List<BeachMenuItems> existingItems = itemRepository.findAllWithTranslations();
         existingItems.forEach(item -> {
-            if (item.getImageUrl() != null && !item.getImageUrl().isBlank()) {
-                return;
-            }
-
             String turkishName = item.getTranslations().stream()
                     .filter(translation -> "TR".equals(translation.getLang()))
                     .map(MenuItemTranslation::getName)
                     .findFirst()
                     .orElse(null);
 
-            String imageUrl = PRODUCT_IMAGES.get(turkishName);
-            if (imageUrl != null) {
-                item.setImageUrl(imageUrl);
+            String defaultImageUrl = PRODUCT_IMAGES.get(turkishName);
+            if (defaultImageUrl == null) {
+                return;
+            }
+
+            // Backfill missing images and replace only the previous generic branded defaults.
+            // Any image manually selected in the admin panel remains untouched.
+            String currentImageUrl = item.getImageUrl();
+            if (currentImageUrl == null || currentImageUrl.isBlank()
+                    || LEGACY_BRANDED_IMAGE_URLS.contains(currentImageUrl)) {
+                item.setImageUrl(defaultImageUrl);
             }
         });
 
