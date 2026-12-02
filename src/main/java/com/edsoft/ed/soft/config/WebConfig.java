@@ -66,7 +66,8 @@ public class WebConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfRepository).csrfTokenRequestHandler(csrfHandler)
                         // Anonymous customers create orders from the QR menu; no session/credentials involved.
-                        .ignoringRequestMatchers(org.springframework.security.web.util.matcher.AntPathRequestMatcher.antMatcher(HttpMethod.POST, "/api/orders")))
+                        .ignoringRequestMatchers(org.springframework.security.web.util.matcher.AntPathRequestMatcher.antMatcher(HttpMethod.POST, "/api/orders"),
+                                org.springframework.security.web.util.matcher.AntPathRequestMatcher.antMatcher(HttpMethod.POST, "/api/public/customer-sessions")))
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/csrf", "/api/auth/login").permitAll()
@@ -75,7 +76,7 @@ public class WebConfig {
                         // anonymous 403, hiding the real failure. /error only renders the error body.
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/menu/**", "/api/public/**", "/api/orders/public/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/orders").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/orders", "/api/public/customer-sessions").permitAll()
                         .anyRequest().hasRole("ADMIN"))
                 .logout(logout -> logout.logoutUrl("/api/auth/logout")
                         .invalidateHttpSession(true).clearAuthentication(true)
@@ -91,7 +92,7 @@ public class WebConfig {
         List<String> origins = parseAllowedOrigins(allowedOrigins);
         config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN", "X-Requested-With", "Accept", "X-Order-Tracking-Token"));
+        config.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN", "X-Requested-With", "Accept", "X-Order-Tracking-Token", "X-Customer-Session"));
         config.setExposedHeaders(List.of("X-XSRF-TOKEN"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
