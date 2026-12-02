@@ -7,8 +7,14 @@ import java.util.List;
 public final class OrderDtos {
     private OrderDtos() {}
 
-    /** Prices/totals sent by clients are ignored: unknown JSON fields are dropped. */
-    public record CreateOrderRequest(String tableCode, String lang, String note, List<Line> items, String locationToken) {}
+    /**
+     * Prices, totals, location ids and any other unknown JSON fields sent by clients are ignored. The umbrella is
+     * derived server-side from the customer session (header X-Customer-Session), never from the body.
+     */
+    public record CreateOrderRequest(String tableCode, String lang, String note, List<Line> items) {}
+
+    public record CreateCustomerSessionRequest(String qrToken) {}
+    public record CustomerSessionResponse(String sessionToken, LocationResponse location) {}
 
     public record Line(Long productId, Integer quantity) {}
 

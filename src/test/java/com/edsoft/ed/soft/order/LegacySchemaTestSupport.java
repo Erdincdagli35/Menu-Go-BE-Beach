@@ -23,6 +23,7 @@ import java.util.List;
  */
 @TestPropertySource(properties = {
         "spring.jpa.hibernate.ddl-auto=update",
+        "app.orders.require-customer-session=false", // these tests exercise the legacy schema, not session binding
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
         "spring.datasource.password=",

@@ -13,10 +13,14 @@ public class OrderController {
         this.orderService = orderService;
     }
 
-    /** Public: customers create orders from the QR menu. */
+    /**
+     * Public, but bound to a verified umbrella: the caller must present the customer session token obtained from
+     * POST /api/public/customer-sessions in the X-Customer-Session header. The umbrella comes from that session.
+     */
     @PostMapping
-    public ResponseEntity<OrderDtos.OrderResponse> create(@RequestBody(required = false) OrderDtos.CreateOrderRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(orderService.create(request));
+    public ResponseEntity<OrderDtos.OrderResponse> create(@RequestBody(required = false) OrderDtos.CreateOrderRequest request,
+            @RequestHeader(value = "X-Customer-Session", required = false) String customerSession) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(orderService.create(request, customerSession));
     }
 
     /** Public read-only tracking, scoped to one order by a separate high-entropy capability. */

@@ -3,6 +3,7 @@ package com.edsoft.ed.soft.order;
 import com.edsoft.ed.soft.model.BeachMenuItems;
 import com.edsoft.ed.soft.model.MenuItemTranslation;
 import com.edsoft.ed.soft.repository.MenuRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -27,19 +28,29 @@ public class OrderService {
 
     private final OrderRepository orderRepository;
     private final MenuRepository menuRepository;
-    private final LocationQrTokenRepository locationTokens;
+    private final CustomerSessionService customerSessions;
     private final OrderTrackingTokenRepository trackingTokens;
+    private final boolean requireCustomerSession;
 
     public OrderService(OrderRepository orderRepository, MenuRepository menuRepository,
-                        LocationQrTokenRepository locationTokens, OrderTrackingTokenRepository trackingTokens) {
+                        CustomerSessionService customerSessions, OrderTrackingTokenRepository trackingTokens,
+                        @Value("${app.orders.require-customer-session:true}") boolean requireCustomerSession) {
         this.orderRepository = orderRepository;
         this.menuRepository = menuRepository;
-        this.locationTokens = locationTokens;
+        this.customerSessions = customerSessions;
         this.trackingTokens = trackingTokens;
+        this.requireCustomerSession = requireCustomerSession;
     }
 
     @Transactional
-    public OrderDtos.OrderResponse create(OrderDtos.CreateOrderRequest req) {
+    public OrderDtos.OrderResponse create(OrderDtos.CreateOrderRequest req, String customerSessionToken) {
+        // Authorization first: no session, no order, and nothing about the cart is revealed to an unverified caller.
+        CustomerSession customerSession = null;
+        if (customerSessionToken != null && !customerSessionToken.isBlank()) {
+            customerSession = customerSessions.requireActive(customerSessionToken);
+        } else if (requireCustomerSession) {
+            throw new OrderException(HttpStatus.UNAUTHORIZED, "Customer session is missing, expired or revoked");
+        }
         if (req == null) {
             throw new OrderException(HttpStatus.BAD_REQUEST, "Request body is required");
         }
@@ -100,12 +111,9 @@ public class OrderService {
 
         Instant now = Instant.now();
         CustomerOrder order = new CustomerOrder();
-        if (req.locationToken() != null && !req.locationToken().isBlank()) {
-            if (req.locationToken().length() > 128) throw new OrderException(HttpStatus.NOT_FOUND, "Location QR is invalid");
-            LocationQrToken qr = locationTokens.findByTokenHashAndActiveTrueAndRevokedAtIsNull(OrderTokenSupport.hash(req.locationToken()))
-                    .orElseThrow(() -> new OrderException(HttpStatus.NOT_FOUND, "Location QR is invalid or revoked"));
-            if (!qr.getLocation().isActive()) throw new OrderException(HttpStatus.NOT_FOUND, "Location is inactive");
-            order.setLocation(qr.getLocation());
+        if (customerSession != null) {
+            order.setCustomerSession(customerSession);
+            order.setLocation(customerSession.getLocation());
         }
         order.setTableCode(tableCode);
         order.setNote(note);
