@@ -43,6 +43,13 @@ public class DataLoader {
             Map.entry("Bira Tabağı", "https://images.pexels.com/photos/33929953/pexels-photo-33929953.jpeg?auto=compress&cs=tinysrgb&w=900")
     );
 
+    private static final java.util.Set<String> LEGACY_BRANDED_IMAGE_URLS = java.util.Set.of(
+            "https://images.pexels.com/photos/17423286/pexels-photo-17423286.jpeg?auto=compress&cs=tinysrgb&w=900",
+            "https://images.pexels.com/photos/7421851/pexels-photo-7421851.jpeg?auto=compress&cs=tinysrgb&w=900",
+            "https://images.pexels.com/photos/4336734/pexels-photo-4336734.jpeg?auto=compress&cs=tinysrgb&w=900",
+            "https://images.pexels.com/photos/4955258/pexels-photo-4955258.jpeg?auto=compress&cs=tinysrgb&w=900"
+    );
+
     @Autowired
     public MenuRepository itemRepository;
 
@@ -96,10 +103,11 @@ public class DataLoader {
                 return;
             }
 
-            // Always correct known branded products to their brand-specific product image.
-            // For other products, preserve any image already selected in the admin panel.
-            boolean brandedProduct = List.of("Red Bull", "Tuborg", "Carlsberg", "Sol").contains(turkishName);
-            if (brandedProduct || item.getImageUrl() == null || item.getImageUrl().isBlank()) {
+            // Backfill missing images and replace only the previous generic branded defaults.
+            // Any image manually selected in the admin panel remains untouched.
+            String currentImageUrl = item.getImageUrl();
+            if (currentImageUrl == null || currentImageUrl.isBlank()
+                    || LEGACY_BRANDED_IMAGE_URLS.contains(currentImageUrl)) {
                 item.setImageUrl(defaultImageUrl);
             }
         });
