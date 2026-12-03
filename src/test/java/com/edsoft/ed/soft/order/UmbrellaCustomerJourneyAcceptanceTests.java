@@ -728,7 +728,7 @@ class UmbrellaCustomerJourneyAcceptanceTests {
 
     private JsonNode place(String token, Long productId, int qty) throws Exception {
         MvcResult r = mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(token)).contentType(MediaType.APPLICATION_JSON)
-                        .content(orderBody(token, "[{\"productId\":" + productId + ",\"quantity\":" + qty + "}]"))
+                        .content(orderBody(token, "[{\"productId\":" + productId + ",\"quantity\":" + qty + "}]")))
                 .andExpect(status().isCreated()).andReturn();
         return json.readTree(r.getResponse().getContentAsString());
     }
