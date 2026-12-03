@@ -11,7 +11,10 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import java.util.List;
 import java.util.Map;
 
-@RestControllerAdvice(assignableTypes = {OrderController.class, CustomerSessionController.class, LocationController.class})
+@RestControllerAdvice(assignableTypes = {
+        OrderController.class, CustomerSessionController.class, LocationController.class,
+        StaffManagementController.class
+})
 public class OrderExceptionHandler {
 
     @ExceptionHandler(OrderException.class)
