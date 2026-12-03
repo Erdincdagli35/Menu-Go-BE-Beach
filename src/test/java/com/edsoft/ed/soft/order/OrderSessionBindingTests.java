@@ -237,4 +237,26 @@ class OrderSessionBindingTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.displayName").value("TEST-U02"));
     }
+
+    @Test
+    void customerSessionHasFixedTwentyFourHourLifetimeThatActivityDoesNotExtend() throws Exception {
+        String raw = sessionFor(u1.qrToken());
+        CustomerSession session = sessionRepository.findByTokenHashAndRevokedAtIsNull(OrderTokenSupport.hash(raw)).orElseThrow();
+        assertEquals(java.time.Duration.ofHours(24), java.time.Duration.between(session.getCreatedAt(), session.getExpiresAt()));
+
+        assertEquals(201, order(raw, cart(coffeeId, 1)).getResponse().getStatus());
+        CustomerSession afterActivity = sessionRepository.findById(session.getId()).orElseThrow();
+        assertEquals(session.getExpiresAt(), afterActivity.getExpiresAt(), "customer activity must not slide the fixed expiry");
+    }
+
+    @Test
+    void expiredCustomerSessionCannotCreateAnOrder() throws Exception {
+        String raw = sessionFor(u1.qrToken());
+        CustomerSession session = sessionRepository.findByTokenHashAndRevokedAtIsNull(OrderTokenSupport.hash(raw)).orElseThrow();
+        session.setExpiresAt(java.time.Instant.now().minusSeconds(1));
+        sessionRepository.saveAndFlush(session);
+
+        assertEquals(401, order(raw, cart(coffeeId, 1)).getResponse().getStatus());
+        assertEquals(0, orderRepository.count());
+    }
 }
