@@ -14,6 +14,7 @@ import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -59,8 +60,12 @@ public class StaffManagementService {
             throw new OrderException(HttpStatus.CONFLICT, "Username is already in use");
         }
 
-        Number key = keyHolder.getKey();
-        if (key == null) throw new IllegalStateException("Staff identity insert did not return an id");
+        Map<String, Object> generatedKeys = keyHolder.getKeys();
+        Object generatedId = generatedKeys == null ? null : generatedKeys.get("ID");
+        if (generatedId == null && generatedKeys != null) generatedId = generatedKeys.get("id");
+        if (!(generatedId instanceof Number key)) {
+            throw new IllegalStateException("Staff identity insert did not return an id");
+        }
         long staffId = key.longValue();
         jdbc.update("INSERT INTO staff_user_location_roles (staff_user_id, location_id, role) VALUES (?, ?, ?)",
                 staffId, location.getId(), role);
