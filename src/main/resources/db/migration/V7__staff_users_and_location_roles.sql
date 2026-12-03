@@ -26,5 +26,5 @@ CREATE TABLE IF NOT EXISTS staff_user_location_roles (
 
 CREATE INDEX IF NOT EXISTS idx_staff_user_location_roles_location
     ON staff_user_location_roles (location_id, role);
-CREATE INDEX IF NOT EXISTS idx_staff_users_active_username
-    ON staff_users (username) WHERE active = TRUE;
+CREATE INDEX IF NOT EXISTS idx_staff_users_username_active
+    ON staff_users (username, active);
