@@ -674,19 +674,13 @@ class UmbrellaCustomerJourneyAcceptanceTests {
         assertNotEquals(u01.qrToken(), token);
     }
 
-    /**
-     * FINDING F-01 (customer-visible): scanning an invalid/revoked/disabled QR makes GET /api/public/locations/resolve
-     * throw OrderException out of LocationController. OrderExceptionHandler is @RestControllerAdvice(assignableTypes =
-     * OrderController.class), so nothing maps it; a deployed server answers 500 (via /error) instead of the intended
-     * 404 JSON. POST /api/orders with a bad token IS mapped correctly (404). Fix: widen the advice to
-     * LocationController, then flip this test to assert 404 + {messages}.
-     */
+    /** Invalid QR resolution is mapped to the structured 404 response by the shared order exception advice. */
     @Test
-    void knownGap_G07_resolveInvalidQrIsUnhandledException_notStructured404() {
-        jakarta.servlet.ServletException ex = assertThrows(jakarta.servlet.ServletException.class,
-                () -> mvc.perform(get("/api/public/locations/resolve").param("token", "nope")));
-        assertInstanceOf(OrderException.class, ex.getCause());
-        assertEquals(404, ((OrderException) ex.getCause()).getStatus().value(), "intended status");
+    void ACC_S13_resolveInvalidQrReturnsStructured404() throws Exception {
+        mvc.perform(get("/api/public/locations/resolve").param("token", "nope"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.messages[0]").exists());
     }
 
     /** resolve exposes the numeric database id (design doc says the browser must never trust/need it). */
