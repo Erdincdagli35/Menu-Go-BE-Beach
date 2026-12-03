@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 
 /**
@@ -13,6 +14,7 @@ import java.time.Instant;
 @Service
 public class CustomerSessionService {
     static final int MAX_TOKEN_LENGTH = 128;
+    static final Duration MAX_SESSION_LIFETIME = Duration.ofHours(24);
 
     private final LocationQrTokenRepository qrTokens;
     private final CustomerSessionRepository sessions;
@@ -40,14 +42,16 @@ public class CustomerSessionService {
         session.setTokenHash(OrderTokenSupport.hash(raw));
         session.setCreatedAt(now);
         session.setLastSeenAt(now);
+        session.setExpiresAt(now.plus(MAX_SESSION_LIFETIME));
         sessions.save(session);
         VenueLocation l = qr.getLocation();
         return new OrderDtos.CustomerSessionResponse(raw, new OrderDtos.LocationResponse(l.getId(), l.getDisplayName(), l.getLocationType()));
     }
 
     /**
-     * Resolves an active session. It stops working as soon as it is revoked, its QR token is rotated or revoked, or its
-     * location is deactivated. Always 401 with one generic message so callers cannot probe which condition failed.
+     * Resolves a session only while it is within its fixed 24-hour lifetime. Activity updates last_seen_at
+     * for audit/telemetry but never extends expires_at. QR rotation/revocation and location deactivation
+     * continue to invalidate the session immediately.
      */
     @Transactional
     public CustomerSession requireActive(String rawSessionToken) {
@@ -56,11 +60,13 @@ public class CustomerSessionService {
             throw invalid;
         }
         CustomerSession s = sessions.findByTokenHashAndRevokedAtIsNull(OrderTokenSupport.hash(rawSessionToken)).orElseThrow(() -> invalid);
+        Instant now = Instant.now();
         LocationQrToken qr = s.getQrToken();
-        if (!qr.isActive() || qr.getRevokedAt() != null || !s.getLocation().isActive()) {
+        if (s.getExpiresAt() == null || !s.getExpiresAt().isAfter(now)
+                || !qr.isActive() || qr.getRevokedAt() != null || !s.getLocation().isActive()) {
             throw invalid;
         }
-        s.setLastSeenAt(Instant.now());
+        s.setLastSeenAt(now);
         return s;
     }
 }

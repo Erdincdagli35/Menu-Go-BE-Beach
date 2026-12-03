@@ -25,6 +25,8 @@ public class CustomerSession {
     private Instant createdAt;
     @Column(name = "last_seen_at", nullable = false)
     private Instant lastSeenAt;
+    @Column(name = "expires_at", nullable = false)
+    private Instant expiresAt;
     @Column(name = "revoked_at")
     private Instant revokedAt;
 }

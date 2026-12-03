@@ -109,7 +109,7 @@ class UmbrellaCustomerJourneyAcceptanceTests {
         assertEquals(coffeeId.longValue(), coffeeFromMenu, "seeded product must be visible on the public menu");
 
         // 4-5. basket (client side) -> order, anonymous
-        MvcResult created = mvc.perform(post("/api/orders").header("Origin", ORIGIN)
+        MvcResult created = mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u02.qrToken())).header("Origin", ORIGIN)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(orderBody(u02.qrToken(), "[{\"productId\":" + coffeeFromMenu + ",\"quantity\":2}]")))
                 .andExpect(status().isCreated())
@@ -187,7 +187,7 @@ class UmbrellaCustomerJourneyAcceptanceTests {
 
     @Test
     void ACC_P06_languageSnapshotAndRoundedPriceComeFromServer() throws Exception {
-        MvcResult r = mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        MvcResult r = mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"lang\":\"EN\",\"locationToken\":\"" + u01.qrToken() + "\",\"items\":[{\"productId\":"
                                 + coffeeId + ",\"quantity\":1}]}"))
                 .andExpect(status().isCreated())
@@ -268,11 +268,11 @@ class UmbrellaCustomerJourneyAcceptanceTests {
     @Test
     void ACC_N10_emptyOrMissingBasketRejected() throws Exception {
         for (String items : List.of("[]", "null")) {
-            mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(orderBody(u01.qrToken(), items)))
+            mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON).content(orderBody(u01.qrToken(), items)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.messages[0]").value("items must contain at least one product"));
         }
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"locationToken\":\"" + u01.qrToken() + "\"}"))
                 .andExpect(status().isBadRequest());
         assertEquals(0, orderRepository.count());
@@ -299,12 +299,12 @@ class UmbrellaCustomerJourneyAcceptanceTests {
     @Test
     void ACC_N12_invalidQuantitiesRejected() throws Exception {
         for (String q : List.of("0", "-1", "21", "2147483647", "\"abc\"", "null", "true", "[]", "{}")) {
-            mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+            mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON)
                             .content(orderBody(u01.qrToken(), "[{\"productId\":" + coffeeId + ",\"quantity\":" + q + "}]")))
                     .andExpect(status().isBadRequest());
         }
         // integer overflow
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON)
                         .content(orderBody(u01.qrToken(), "[{\"productId\":" + coffeeId + ",\"quantity\":99999999999}]")))
                 .andExpect(status().isBadRequest());
         assertEquals(0, orderRepository.count());
@@ -317,18 +317,18 @@ class UmbrellaCustomerJourneyAcceptanceTests {
         // 50 distinct lines accepted, 51 rejected
         List<Long> ids = new ArrayList<>();
         for (int i = 0; i < 51; i++) ids.add(product("QA B" + i, "QA B" + i, "1.00", false).getId());
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON)
                         .content(orderBody(u01.qrToken(), lines(ids.subList(0, 50)))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.totalAmount").value(50.00));
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON)
                         .content(orderBody(u01.qrToken(), lines(ids))))
                 .andExpect(status().isBadRequest());
         // merged duplicates: 10+10 ok, 10+11 rejected
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON)
                         .content(orderBody(u01.qrToken(), "[{\"productId\":" + coffeeId + ",\"quantity\":10},{\"productId\":" + coffeeId + ",\"quantity\":10}]")))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.items[0].quantity").value(20));
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON)
                         .content(orderBody(u01.qrToken(), "[{\"productId\":" + coffeeId + ",\"quantity\":10},{\"productId\":" + coffeeId + ",\"quantity\":11}]")))
                 .andExpect(status().isBadRequest());
         assertEquals(4, orderRepository.count());
@@ -337,12 +337,12 @@ class UmbrellaCustomerJourneyAcceptanceTests {
     @Test
     void ACC_B02_noteBoundary() throws Exception {
         for (int len : new int[]{500}) {
-            mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+            mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON)
                             .content("{\"locationToken\":\"" + u01.qrToken() + "\",\"note\":\"" + "n".repeat(len)
                                     + "\",\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}"))
                     .andExpect(status().isCreated());
         }
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"locationToken\":\"" + u01.qrToken() + "\",\"note\":\"" + "n".repeat(501)
                                 + "\",\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}"))
                 .andExpect(status().isBadRequest());
@@ -351,7 +351,7 @@ class UmbrellaCustomerJourneyAcceptanceTests {
     @Test
     void ACC_B03_hugeAndWrongTypeProductIdsAreClientErrors() throws Exception {
         for (String id : List.of("0", "-1", "\"abc\"", "9223372036854775807")) {
-            int s = mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+            int s = mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON)
                             .content(orderBody(u01.qrToken(), "[{\"productId\":" + id + ",\"quantity\":1}]")))
                     .andReturn().getResponse().getStatus();
             assertTrue(s == 400 || s == 422, "productId " + id + " must be 400/422 but was " + s);
@@ -368,7 +368,7 @@ class UmbrellaCustomerJourneyAcceptanceTests {
         String body = "{\"locationToken\":\"" + u01.qrToken() + "\",\"total\":0.01,\"totalAmount\":-5,\"status\":\"DELIVERED\","
                 + "\"id\":1,\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":2,\"price\":0.01,\"unitPrice\":0,"
                 + "\"lineTotal\":0,\"name\":\"hack\",\"productName\":\"hack\"}]}";
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("NEW"))
                 .andExpect(jsonPath("$.totalAmount").value(25.00))
@@ -382,7 +382,7 @@ class UmbrellaCustomerJourneyAcceptanceTests {
         // valid U01 QR, but body tries to redirect the order to U02/U03
         String body = "{\"locationToken\":\"" + u01.qrToken() + "\",\"locationId\":" + u02.id() + ",\"location\":{\"id\":" + u03.id()
                 + "},\"locationName\":\"TEST-U03 Şemsiye 03\",\"tableCode\":\"TEST-U02\",\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}";
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.locationName").value("TEST-U01 Şemsiye 01"));
         tx.executeWithoutResult(s -> assertEquals(u01.id(), orderRepository.findAll().get(0).getLocation().getId()));
@@ -474,7 +474,7 @@ class UmbrellaCustomerJourneyAcceptanceTests {
     void ACC_S09_corsBlocksForeignOriginForResolveAndOrder() throws Exception {
         mvc.perform(get("/api/public/locations/resolve").param("token", u01.qrToken()).header("Origin", "https://attacker.example"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/orders").header("Origin", "https://attacker.example").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).header("Origin", "https://attacker.example").contentType(MediaType.APPLICATION_JSON)
                         .content(orderBody(u01.qrToken(), "[{\"productId\":" + coffeeId + ",\"quantity\":1}]")))
                 .andExpect(status().isForbidden());
         assertEquals(0, orderRepository.count());
@@ -482,9 +482,8 @@ class UmbrellaCustomerJourneyAcceptanceTests {
 
     @Test
     void ACC_S10_errorsDoNotEchoTokensOrInternals() throws Exception {
-        MvcResult r = mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
-                        .content(orderBody("forged-token-value-123", "[{\"productId\":" + coffeeId + ",\"quantity\":1}]")))
-                .andReturn();
+        MvcResult r = mvc.perform(post("/api/public/customer-sessions").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"qrToken\":\"forged-token-value-123\"}")).andReturn();
         String body = r.getResponse().getContentAsString();
         assertFalse(body.contains("forged-token-value-123"));
         assertFalse(body.toLowerCase().contains("exception"));
@@ -498,8 +497,11 @@ class UmbrellaCustomerJourneyAcceptanceTests {
     @Test
     void ACC_E01_qrRevokedBetweenScanAndSubmitRejectsOrderAndKeepsBasketRecoverable() throws Exception {
         assertResolves(u01, "TEST-U01 Şemsiye 01");        // scan succeeded
+        String session = customerSession(u01.qrToken());
         locationService.deactivate(u01.id());               // staff disables umbrella while customer fills basket
-        expectOrderRejected(u01.qrToken(), 404);            // submit fails cleanly (client keeps its basket)
+        mvc.perform(post("/api/orders").header("X-Customer-Session", session).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}"))
+                .andExpect(status().isUnauthorized());
         assertEquals(0, orderRepository.count());
     }
 
@@ -551,9 +553,10 @@ class UmbrellaCustomerJourneyAcceptanceTests {
     }
 
     @Test
-    void ACC_E07_customerJourneyNeedsNoServerSession() throws Exception {
-        MvcResult r = mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
-                        .content(orderBody(u01.qrToken(), "[{\"productId\":" + coffeeId + ",\"quantity\":1}]")))
+    void ACC_E07_customerJourneyUsesOpaqueCustomerSessionWithoutServletLogin() throws Exception {
+        String session = customerSession(u01.qrToken());
+        MvcResult r = mvc.perform(post("/api/orders").header("X-Customer-Session", session).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}"))
                 .andExpect(status().isCreated()).andReturn();
         assertNull(r.getRequest().getSession(false));
         assertNull(r.getResponse().getHeader("Set-Cookie"));
@@ -565,11 +568,11 @@ class UmbrellaCustomerJourneyAcceptanceTests {
 
     @Test
     void ACC_F01_malformedAndWrongContentTypeAreStructuredClientErrors() throws Exception {
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content("{not json"))
+        mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON).content("{not json"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.messages[0]").value("Malformed JSON request body"));
-        mvc.perform(post("/api/orders").contentType(MediaType.TEXT_PLAIN).content("x"))
+        mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.TEXT_PLAIN).content("x"))
                 .andExpect(status().isUnsupportedMediaType());
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON))
+        mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());
         assertEquals(0, orderRepository.count());
     }
@@ -592,7 +595,7 @@ class UmbrellaCustomerJourneyAcceptanceTests {
             List<Callable<Integer>> jobs = new ArrayList<>();
             for (int i = 0; i < 6; i++) {
                 OrderDtos.LocationCreatedResponse u = i % 2 == 0 ? u01 : u02;
-                jobs.add(() -> mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+                jobs.add(() -> mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u.qrToken())).contentType(MediaType.APPLICATION_JSON)
                         .content(orderBody(u.qrToken(), "[{\"productId\":" + coffeeId + ",\"quantity\":1}]")))
                         .andReturn().getResponse().getStatus());
             }
@@ -615,8 +618,9 @@ class UmbrellaCustomerJourneyAcceptanceTests {
     void knownGap_G01_noIdempotency_duplicateSubmissionCreatesTwoOrders() throws Exception {
         String body = "{\"idempotencyKey\":\"11111111-1111-1111-1111-111111111111\",\"locationToken\":\"" + u01.qrToken()
                 + "\",\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}";
-        MvcResult a = mvc.perform(post("/api/orders").header("Idempotency-Key", "k-1").contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
-        MvcResult b = mvc.perform(post("/api/orders").header("Idempotency-Key", "k-1").contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+        String session = customerSession(u01.qrToken());
+        MvcResult a = mvc.perform(post("/api/orders").header("X-Customer-Session", session).header("Idempotency-Key", "k-1").contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+        MvcResult b = mvc.perform(post("/api/orders").header("X-Customer-Session", session).header("Idempotency-Key", "k-1").contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
         assertEquals(201, a.getResponse().getStatus());
         assertEquals(201, b.getResponse().getStatus());
         assertEquals(2, orderRepository.count(), "GAP: when idempotency lands this must become 1 and both responses identical");
@@ -624,15 +628,11 @@ class UmbrellaCustomerJourneyAcceptanceTests {
 
     /** Spec decision #41: customer orders require a valid QR; today an order with no QR is accepted unattached. */
     @Test
-    void knownGap_G02_orderWithoutQrIsAcceptedAndHasNoUmbrella() throws Exception {
-        for (String body : List.of("{\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}",
-                "{\"locationToken\":\"\",\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}",
-                "{\"locationToken\":\"   \",\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}")) {
-            mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(body))
-                    .andExpect(status().isCreated())
-                    .andExpect(jsonPath("$.locationName").doesNotExist());
-        }
-        tx.executeWithoutResult(s -> orderRepository.findAll().forEach(o -> assertNull(o.getLocation())));
+    void ACC_S11_orderWithoutCustomerSessionIsRejected() throws Exception {
+        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}"))
+                .andExpect(status().isUnauthorized());
+        assertEquals(0, orderRepository.count());
     }
 
     /** The public menu DTO has no availability flag, so the UI cannot hide or disable sold-out products. */
@@ -649,7 +649,7 @@ class UmbrellaCustomerJourneyAcceptanceTests {
     /** Fractional quantities are silently truncated by Jackson (1.9 -> 1) instead of rejected. */
     @Test
     void knownGap_G04_fractionalQuantityIsTruncatedNotRejected() throws Exception {
-        int s = mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        int s = mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON)
                         .content(orderBody(u01.qrToken(), "[{\"productId\":" + coffeeId + ",\"quantity\":1.9}]")))
                 .andReturn().getResponse().getStatus();
         assertEquals(201, s, "GAP: if this becomes 400 the contract tightened; update plan and flip test");
@@ -659,7 +659,7 @@ class UmbrellaCustomerJourneyAcceptanceTests {
     /** Same Jackson coercion for productId: 1.5 becomes product 1 (a different product than the one requested). */
     @Test
     void knownGap_G08_fractionalProductIdIsTruncatedToAnotherProduct() throws Exception {
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON)
                         .content(orderBody(u01.qrToken(), "[{\"productId\":" + coffeeId + ".5,\"quantity\":1}]")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.items[0].productId").value(coffeeId));
@@ -667,26 +667,20 @@ class UmbrellaCustomerJourneyAcceptanceTests {
 
     /** Spec #50/#08: a customer session per device bound to the umbrella does not exist yet. */
     @Test
-    void knownGap_G05_noServerSideCustomerSessionEntityOrEndpoint() throws Exception {
-        for (String path : List.of("/api/public/sessions", "/api/public/session", "/api/sessions")) {
-            int s = mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content("{}")).andReturn().getResponse().getStatus();
-            assertTrue(s == 403 || s == 404 || s == 405, path + " unexpectedly present: " + s);
-        }
+    void ACC_S12_validQrCreatesOpaqueCustomerSession() throws Exception {
+        String token = customerSession(u01.qrToken());
+        assertNotNull(token);
+        assertTrue(token.length() >= 43);
+        assertNotEquals(u01.qrToken(), token);
     }
 
-    /**
-     * FINDING F-01 (customer-visible): scanning an invalid/revoked/disabled QR makes GET /api/public/locations/resolve
-     * throw OrderException out of LocationController. OrderExceptionHandler is @RestControllerAdvice(assignableTypes =
-     * OrderController.class), so nothing maps it; a deployed server answers 500 (via /error) instead of the intended
-     * 404 JSON. POST /api/orders with a bad token IS mapped correctly (404). Fix: widen the advice to
-     * LocationController, then flip this test to assert 404 + {messages}.
-     */
+    /** Invalid QR resolution is mapped to the structured 404 response by the shared order exception advice. */
     @Test
-    void knownGap_G07_resolveInvalidQrIsUnhandledException_notStructured404() {
-        jakarta.servlet.ServletException ex = assertThrows(jakarta.servlet.ServletException.class,
-                () -> mvc.perform(get("/api/public/locations/resolve").param("token", "nope")));
-        assertInstanceOf(OrderException.class, ex.getCause());
-        assertEquals(404, ((OrderException) ex.getCause()).getStatus().value(), "intended status");
+    void ACC_S13_resolveInvalidQrReturnsStructured404() throws Exception {
+        mvc.perform(get("/api/public/locations/resolve").param("token", "nope"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.messages[0]").exists());
     }
 
     /** resolve exposes the numeric database id (design doc says the browser must never trust/need it). */
@@ -727,7 +721,7 @@ class UmbrellaCustomerJourneyAcceptanceTests {
     }
 
     private JsonNode place(String token, Long productId, int qty) throws Exception {
-        MvcResult r = mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        MvcResult r = mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(token)).contentType(MediaType.APPLICATION_JSON)
                         .content(orderBody(token, "[{\"productId\":" + productId + ",\"quantity\":" + qty + "}]")))
                 .andExpect(status().isCreated()).andReturn();
         return json.readTree(r.getResponse().getContentAsString());
@@ -757,13 +751,20 @@ class UmbrellaCustomerJourneyAcceptanceTests {
     }
 
     private void expectOrderRejected(String token, int expectedStatus) throws Exception {
-        MvcResult r = mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
-                        .content(orderBody(token, "[{\"productId\":" + coffeeId + ",\"quantity\":1}]"))).andReturn();
+        MvcResult r = mvc.perform(post("/api/public/customer-sessions").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(new OrderDtos.CreateCustomerSessionRequest(token)))).andReturn();
         assertEquals(expectedStatus, r.getResponse().getStatus(), r.getResponse().getContentAsString());
     }
 
+    private String customerSession(String qrToken) throws Exception {
+        MvcResult r = mvc.perform(post("/api/public/customer-sessions").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(new OrderDtos.CreateCustomerSessionRequest(qrToken))))
+                .andExpect(status().isCreated()).andReturn();
+        return json.readTree(r.getResponse().getContentAsString()).get("sessionToken").asText();
+    }
+
     private void expectUnprocessable(String items, String message) throws Exception {
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(orderBody(u01.qrToken(), items)))
+        mvc.perform(post("/api/orders").header("X-Customer-Session", customerSession(u01.qrToken())).contentType(MediaType.APPLICATION_JSON).content(orderBody(u01.qrToken(), items)))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.messages[0]").value(message));
     }
