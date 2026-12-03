@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
- * Empty database with production settings: V1 through V5 run in order without a baseline row.
+ * Empty database with production settings: V1 through V6 run in order without a baseline row.
  */
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:fresh;DB_CLOSE_DELAY=-1;MODE=PostgreSQL",
