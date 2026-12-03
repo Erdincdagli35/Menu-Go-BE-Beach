@@ -48,7 +48,7 @@ class ExistingDatabaseMigrationTests extends LegacySchemaTestSupport {
     void flywayBaselinesExistingDatabaseThenAppliesV1ThroughV6() {
         List<Map<String, Object>> history = jdbc.queryForList(
                 "SELECT \"version\", \"type\", \"success\" FROM \"flyway_schema_history\" WHERE \"version\" IS NOT NULL ORDER BY \"installed_rank\"");
-        assertEquals(List.of("0", "1", "2", "3", "4", "5"), history.stream().map(r -> String.valueOf(r.get("version"))).toList(), history.toString());
+        assertEquals(List.of("0", "1", "2", "3", "4", "5", "6"), history.stream().map(r -> String.valueOf(r.get("version"))).toList(), history.toString());
         assertEquals("BASELINE", history.get(0).get("type"));
         assertEquals("SQL", history.get(1).get("type"));
         assertEquals("SQL", history.get(2).get("type"));
