@@ -54,7 +54,7 @@ class FreshDatabaseMigrationTests {
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'CUSTOMER_SESSIONS'", Integer.class));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'STAFF_USERS'", Integer.class));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'STAFF_USER_LOCATION_ROLES'", Integer.class));
-        assertEquals(4, jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.CHECK_CONSTRAINTS WHERE CONSTRAINT_NAME = 'CK_STAFF_USER_LOCATION_ROLE'", Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.CHECK_CONSTRAINTS WHERE CONSTRAINT_NAME = 'CK_STAFF_USER_LOCATION_ROLE'", Integer.class));
     }
 
 
