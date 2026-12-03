@@ -47,7 +47,7 @@ class ExistingDatabaseMigrationTests extends LegacySchemaTestSupport {
     @Test
     void flywayBaselinesExistingDatabaseThenAppliesV1ThroughV7() {
         List<Map<String, Object>> history = jdbc.queryForList(
-                "SELECT \\"version\\", \\"type\\", \\"success\\" FROM \\"flyway_schema_history\\" WHERE \\"version\\" IS NOT NULL ORDER BY \\"installed_rank\\"");
+                "SELECT \"version\", \"type\", \"success\" FROM \"flyway_schema_history\" WHERE \"version\" IS NOT NULL ORDER BY \"installed_rank\"");
         assertEquals(List.of("0", "1", "2", "3", "4", "5", "6", "7"), history.stream().map(r -> String.valueOf(r.get("version"))).toList(), history.toString());
         assertEquals("BASELINE", history.get(0).get("type"));
         assertTrue(history.subList(1, history.size()).stream().allMatch(r -> "SQL".equals(r.get("type"))), history.toString());
@@ -68,7 +68,7 @@ class ExistingDatabaseMigrationTests extends LegacySchemaTestSupport {
     void anonymousOrderWithoutTableCodeIsCreatedAfterMigration() throws Exception {
         HttpResponse<String> r = anonymousPost(product());
         assertEquals(201, r.statusCode(), r.body());
-        assertTrue(r.body().contains("\\"status\\":\\"NEW\\""), r.body());
+        assertTrue(r.body().contains("\"status\":\"NEW\""), r.body());
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM customer_orders WHERE table_code IS NULL", Integer.class));
     }
 }
