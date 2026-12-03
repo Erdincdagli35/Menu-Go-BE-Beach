@@ -45,15 +45,12 @@ class ExistingDatabaseMigrationTests extends LegacySchemaTestSupport {
     }
 
     @Test
-    void flywayBaselinesExistingDatabaseThenAppliesV1ThroughV6() {
+    void flywayBaselinesExistingDatabaseThenAppliesV1ThroughV7() {
         List<Map<String, Object>> history = jdbc.queryForList(
                 "SELECT \"version\", \"type\", \"success\" FROM \"flyway_schema_history\" WHERE \"version\" IS NOT NULL ORDER BY \"installed_rank\"");
-        assertEquals(List.of("0", "1", "2", "3", "4", "5", "6"), history.stream().map(r -> String.valueOf(r.get("version"))).toList(), history.toString());
+        assertEquals(List.of("0", "1", "2", "3", "4", "5", "6", "7"), history.stream().map(r -> String.valueOf(r.get("version"))).toList(), history.toString());
         assertEquals("BASELINE", history.get(0).get("type"));
-        assertEquals("SQL", history.get(1).get("type"));
-        assertEquals("SQL", history.get(2).get("type"));
-        assertEquals("SQL", history.get(3).get("type"));
-        assertEquals("SQL", history.get(4).get("type"));
+        assertTrue(history.subList(1, history.size()).stream().allMatch(r -> "SQL".equals(r.get("type"))), history.toString());
         assertTrue(history.stream().allMatch(r -> Boolean.TRUE.equals(r.get("success"))), history.toString());
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'VENUE_LOCATIONS'", Integer.class));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'ORDER_TRACKING_TOKENS'", Integer.class));
