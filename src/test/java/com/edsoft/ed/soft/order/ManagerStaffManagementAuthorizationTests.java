@@ -103,6 +103,22 @@ class ManagerStaffManagementAuthorizationTests {
     }
 
     @Test
+    void managerCannotCreateOrPromoteAnotherManager() throws Exception {
+        mvc.perform(post("/api/admin/staff").session(manager.session()).header("X-XSRF-TOKEN", manager.csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("username", "new.manager",
+                                "password", "AtLeast12Chars!", "displayName", "New Manager",
+                                "locationId", ownLocation.id(), "role", "MANAGER"))))
+                .andExpect(status().isForbidden());
+
+        long ownStaffId = staffId("own.waiter");
+        mvc.perform(put("/api/admin/staff/" + ownStaffId + "/locations/" + ownLocation.id() + "/role")
+                        .session(manager.session()).header("X-XSRF-TOKEN", manager.csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"MANAGER\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void managerCannotGloballyEditOrDeactivateStaffIdentity() throws Exception {
         long ownStaffId = staffId("own.waiter");
         mvc.perform(put("/api/admin/staff/" + ownStaffId).session(manager.session())
