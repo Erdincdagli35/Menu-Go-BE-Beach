@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * The Railway situation: a database created by Hibernate ddl-auto=update from the first order feature
  * (customer_orders.table_code NOT NULL, one existing order, NO flyway_schema_history). The application's own
  * Flyway configuration (application.yml) must baseline it, apply V1 (no-op) and V2, keep the data, and then
- * accept anonymous orders without tableCode over a real HTTP connection.
+ * accept QR-session-authenticated orders without tableCode over a real HTTP connection.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "spring.datasource.url=jdbc:h2:mem:existing;DB_CLOSE_DELAY=-1;MODE=PostgreSQL")
@@ -65,8 +65,8 @@ class ExistingDatabaseMigrationTests extends LegacySchemaTestSupport {
     }
 
     @Test
-    void anonymousOrderWithoutTableCodeIsCreatedAfterMigration() throws Exception {
-        HttpResponse<String> r = anonymousPost(product());
+    void qrSessionOrderWithoutTableCodeIsCreatedAfterMigration() throws Exception {
+        HttpResponse<String> r = authenticatedPost(product());
         assertEquals(201, r.statusCode(), r.body());
         assertTrue(r.body().contains("\"status\":\"NEW\""), r.body());
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM customer_orders WHERE table_code IS NULL", Integer.class));
