@@ -23,6 +23,12 @@ public class CustomerSessionOrderRateLimit {
 
     protected CustomerSessionOrderRateLimit() {}
 
+    public CustomerSessionOrderRateLimit(Long customerSessionId, Instant windowStartedAt, int requestCount) {
+        this.customerSessionId = customerSessionId;
+        this.windowStartedAt = windowStartedAt;
+        this.requestCount = requestCount;
+    }
+
     public Long getCustomerSessionId() { return customerSessionId; }
     public Instant getWindowStartedAt() { return windowStartedAt; }
     public void setWindowStartedAt(Instant windowStartedAt) { this.windowStartedAt = windowStartedAt; }
