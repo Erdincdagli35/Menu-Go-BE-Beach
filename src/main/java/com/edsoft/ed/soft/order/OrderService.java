@@ -132,6 +132,7 @@ public class OrderService {
             item.setOrder(order);
             item.setProductId(p.getId());
             item.setProductName(snapshotName(p, req.lang()));
+            item.setUnitLabel(p.getUnitLabel());
             item.setUnitPrice(unit);
             item.setQuantity(e.getValue());
             item.setLineTotal(lineTotal);
