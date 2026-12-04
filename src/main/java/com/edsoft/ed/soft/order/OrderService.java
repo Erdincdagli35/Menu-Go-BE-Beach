@@ -175,25 +175,56 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public OrderDtos.PageResponse list(String status, int page, int size) {
+        return list(status, page, size, null, false);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderDtos.PageResponse list(String status, int page, int size, Long locationId, boolean readyOnly) {
         if (page < 0 || size < 1 || size > 100) {
             throw new OrderException(HttpStatus.BAD_REQUEST, "page must be >= 0 and size between 1 and 100");
         }
         PageRequest pr = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
-        Page<CustomerOrder> result = status == null || status.isBlank()
-                ? orderRepository.findAll(pr)
-                : orderRepository.findByStatus(parseStatus(status), pr);
+        Page<CustomerOrder> result;
+        if (locationId == null) {
+            result = status == null || status.isBlank()
+                    ? orderRepository.findAll(pr)
+                    : orderRepository.findByStatus(parseStatus(status), pr);
+        } else if (readyOnly) {
+            result = orderRepository.findByLocation_IdAndStatus(locationId, OrderStatus.READY, pr);
+        } else {
+            result = status == null || status.isBlank()
+                    ? orderRepository.findByLocation_Id(locationId, pr)
+                    : orderRepository.findAll(pr).map(order -> order);
+            if (status != null && !status.isBlank()) {
+                result = orderRepository.findByLocation_IdAndStatus(locationId, parseStatus(status), pr);
+            }
+        }
         return new OrderDtos.PageResponse(result.map(OrderDtos.OrderResponse::from).getContent(),
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
     }
 
     @Transactional
     public OrderDtos.OrderResponse updateStatus(Long id, OrderDtos.StatusUpdateRequest req) {
+        return updateStatus(id, req, null, false);
+    }
+
+    @Transactional
+    public OrderDtos.OrderResponse updateStatus(
+            Long id, OrderDtos.StatusUpdateRequest req, Long locationId, boolean waiterOnly) {
         if (req == null || req.status() == null || req.status().isBlank()) {
             throw new OrderException(HttpStatus.BAD_REQUEST, "status is required");
         }
         OrderStatus next = parseStatus(req.status());
+        if (waiterOnly && next != OrderStatus.DELIVERED) {
+            throw new OrderException(HttpStatus.FORBIDDEN, "Waiters may only confirm delivery of ready orders");
+        }
         CustomerOrder order = orderRepository.findById(id)
+                .filter(found -> locationId == null || (found.getLocation() != null
+                        && locationId.equals(found.getLocation().getId())))
                 .orElseThrow(() -> new OrderException(HttpStatus.NOT_FOUND, "Order " + id + " not found"));
+        if (waiterOnly && order.getStatus() != OrderStatus.READY) {
+            throw new OrderException(HttpStatus.CONFLICT, "Only READY orders can be delivered by a waiter");
+        }
         List<OrderPreparationTask> tasks = preparationTasks.findByOrderIdOrderByIdAsc(id);
         if (!tasks.isEmpty()) {
             if (next == OrderStatus.DELIVERED && tasks.stream().anyMatch(t -> t.getStatus() != PreparationTaskStatus.READY)) {
