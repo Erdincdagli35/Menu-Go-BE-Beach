@@ -2,6 +2,7 @@ package com.edsoft.ed.soft.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -26,11 +27,14 @@ import java.util.Map;
 public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
+    private final AdminLoginAttemptService loginAttempts;
 
     public AuthController(AuthenticationManager authenticationManager,
-                          SecurityContextRepository securityContextRepository) {
+                          SecurityContextRepository securityContextRepository,
+                          AdminLoginAttemptService loginAttempts) {
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
+        this.loginAttempts = loginAttempts;
     }
 
     @GetMapping("/csrf")
@@ -49,10 +53,16 @@ public class AuthController {
             return ResponseEntity.badRequest().body(Map.of(
                     "authenticated", false, "message", "Username and password are required"));
         }
+        if (loginAttempts.isBlocked(loginRequest.username(), request.getRemoteAddr())) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .header(HttpHeaders.RETRY_AFTER, String.valueOf(loginAttempts.retryAfterSeconds()))
+                    .body(Map.of("authenticated", false, "message", "Too many failed login attempts. Try again later."));
+        }
         try {
             Authentication authentication = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(
                             loginRequest.username(), loginRequest.password()));
+            loginAttempts.clearUsernameFailures(loginRequest.username());
             request.getSession(true);
             request.changeSessionId();
             SecurityContext context = SecurityContextHolder.createEmptyContext();
@@ -63,6 +73,7 @@ public class AuthController {
                     "username", authentication.getName(), "role", "ADMIN"));
         } catch (AuthenticationException exception) {
             SecurityContextHolder.clearContext();
+            loginAttempts.recordFailure(loginRequest.username(), request.getRemoteAddr());
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("authenticated", false,
                             "message", "Invalid username or password"));
