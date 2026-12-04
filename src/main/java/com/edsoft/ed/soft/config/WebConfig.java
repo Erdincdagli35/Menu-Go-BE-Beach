@@ -70,12 +70,15 @@ public class WebConfig {
                                 org.springframework.security.web.util.matcher.AntPathRequestMatcher.antMatcher(HttpMethod.POST, "/api/public/customer-sessions")))
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/csrf", "/api/auth/login").permitAll()
+                        .requestMatchers("/api/auth/csrf", "/api/auth/login", "/api/auth/staff/login").permitAll()
+                        .requestMatchers("/api/auth/me").authenticated()
                         // Spring Boot forwards unhandled exceptions to /error (an ERROR dispatch that passes through
                         // this chain again). Without this, any 500 on a public endpoint is rewritten to an
                         // anonymous 403, hiding the real failure. /error only renders the error body.
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/menu/**", "/api/public/**", "/api/orders/public/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/orders/preparation").hasAnyRole("ADMIN", "MANAGER", "KITCHEN", "BAR")
+                        .requestMatchers(HttpMethod.PUT, "/api/orders/*/preparation/*/status").hasAnyRole("ADMIN", "KITCHEN", "BAR")
                         .requestMatchers(HttpMethod.POST, "/api/orders", "/api/public/customer-sessions").permitAll()
                         .anyRequest().hasRole("ADMIN"))
                 .logout(logout -> logout.logoutUrl("/api/auth/logout")
