@@ -10,6 +10,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
+import com.edsoft.ed.soft.order.StaffAuthService;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -33,7 +34,7 @@ class AuthControllerDatabaseFailureTests {
         when(loginAttempts.isBlocked("admin", "127.0.0.1"))
                 .thenThrow(new DataAccessResourceFailureException("database unavailable"));
 
-        AuthController controller = new AuthController(authenticationManager, contextRepository, loginAttempts);
+        AuthController controller = new AuthController(authenticationManager, contextRepository, loginAttempts, mock(StaffAuthService.class));
         HttpServletRequest request = new MockHttpServletRequest();
         HttpServletResponse response = new MockHttpServletResponse();
 
