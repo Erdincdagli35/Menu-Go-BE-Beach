@@ -30,15 +30,18 @@ public class OrderService {
     private final MenuRepository menuRepository;
     private final CustomerSessionService customerSessions;
     private final OrderTrackingTokenRepository trackingTokens;
+    private final OrderPreparationTaskRepository preparationTasks;
     private final boolean requireCustomerSession;
 
     public OrderService(OrderRepository orderRepository, MenuRepository menuRepository,
                         CustomerSessionService customerSessions, OrderTrackingTokenRepository trackingTokens,
+                        OrderPreparationTaskRepository preparationTasks,
                         @Value("${app.orders.require-customer-session:true}") boolean requireCustomerSession) {
         this.orderRepository = orderRepository;
         this.menuRepository = menuRepository;
         this.customerSessions = customerSessions;
         this.trackingTokens = trackingTokens;
+        this.preparationTasks = preparationTasks;
         this.requireCustomerSession = requireCustomerSession;
     }
 
@@ -132,11 +135,25 @@ public class OrderService {
             item.setUnitPrice(unit);
             item.setQuantity(e.getValue());
             item.setLineTotal(lineTotal);
+            item.setPreparationStation(p.getPreparationStation() == null
+                    ? PreparationStation.defaultFor(p.getBeachCategory()) : p.getPreparationStation());
             order.getItems().add(item);
             total = total.add(lineTotal);
         }
         order.setTotalAmount(total);
         CustomerOrder saved = orderRepository.save(order);
+        List<OrderPreparationTask> tasks = saved.getItems().stream()
+                .map(CustomerOrderItem::getPreparationStation).distinct()
+                .map(station -> {
+                    OrderPreparationTask task = new OrderPreparationTask();
+                    task.setOrder(saved);
+                    task.setStation(station);
+                    task.setStatus(PreparationTaskStatus.NEW);
+                    task.setCreatedAt(now);
+                    task.setUpdatedAt(now);
+                    return task;
+                }).toList();
+        preparationTasks.saveAll(tasks);
         String rawTrackingToken = OrderTokenSupport.newToken();
         OrderTrackingToken tracking = new OrderTrackingToken();
         tracking.setOrder(saved);
@@ -179,6 +196,25 @@ public class OrderService {
         OrderStatus next = parseStatus(req.status());
         CustomerOrder order = orderRepository.findById(id)
                 .orElseThrow(() -> new OrderException(HttpStatus.NOT_FOUND, "Order " + id + " not found"));
+        List<OrderPreparationTask> tasks = preparationTasks.findByOrderIdOrderByIdAsc(id);
+        if (!tasks.isEmpty()) {
+            if (next == OrderStatus.DELIVERED && tasks.stream().anyMatch(t -> t.getStatus() != PreparationTaskStatus.READY)) {
+                throw new OrderException(HttpStatus.CONFLICT, "All preparation stations must be READY before delivery");
+            }
+            if (next != OrderStatus.DELIVERED && next != OrderStatus.CANCELLED) {
+                throw new OrderException(HttpStatus.CONFLICT, "Update station preparation tasks instead of the overall order status");
+            }
+            if (next == OrderStatus.CANCELLED) {
+                Instant now = Instant.now();
+                tasks.forEach(task -> {
+                    if (task.getStatus() != PreparationTaskStatus.CANCELLED) {
+                        task.setStatus(PreparationTaskStatus.CANCELLED);
+                        task.setUpdatedAt(now);
+                    }
+                });
+                preparationTasks.saveAll(tasks);
+            }
+        }
         if (!order.getStatus().allowedNext().contains(next)) {
             throw new OrderException(HttpStatus.CONFLICT,
                     "Cannot change status from " + order.getStatus() + " to " + next);
@@ -186,6 +222,56 @@ public class OrderService {
         order.setStatus(next);
         order.setUpdatedAt(Instant.now());
         return OrderDtos.OrderResponse.from(order);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderDtos.PreparationQueueResponse listPreparation(PreparationStation station, PreparationTaskStatus status) {
+        List<OrderPreparationTask> tasks = status == null
+                ? preparationTasks.findByStationOrderByCreatedAtAsc(station)
+                : preparationTasks.findByStationAndStatusOrderByCreatedAtAsc(station, status);
+        return new OrderDtos.PreparationQueueResponse(tasks.stream()
+                .map(OrderDtos.PreparationTaskResponse::from).toList());
+    }
+
+    @Transactional
+    public OrderDtos.PreparationTaskResponse updatePreparationStatus(Long orderId, PreparationStation station, String rawStatus) {
+        PreparationTaskStatus next;
+        try {
+            next = PreparationTaskStatus.valueOf(rawStatus == null ? "" : rawStatus.trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            throw new OrderException(HttpStatus.BAD_REQUEST, "status must be one of NEW, PREPARING, READY, CANCELLED");
+        }
+        OrderPreparationTask task = preparationTasks.findByOrderIdOrderByIdAsc(orderId).stream()
+                .filter(candidate -> candidate.getStation() == station).findFirst()
+                .orElseThrow(() -> new OrderException(HttpStatus.NOT_FOUND, "Preparation task not found"));
+        if (!task.getStatus().allowedNext().contains(next)) {
+            throw new OrderException(HttpStatus.CONFLICT,
+                    "Cannot change preparation status from " + task.getStatus() + " to " + next);
+        }
+        Instant now = Instant.now();
+        task.setStatus(next);
+        task.setUpdatedAt(now);
+        preparationTasks.save(task);
+
+        CustomerOrder order = task.getOrder();
+        List<OrderPreparationTask> allTasks = preparationTasks.findByOrderIdOrderByIdAsc(orderId);
+        if (allTasks.stream().anyMatch(t -> t.getStatus() == PreparationTaskStatus.CANCELLED)) {
+            allTasks.stream().filter(t -> t.getStatus() != PreparationTaskStatus.CANCELLED).forEach(t -> {
+                t.setStatus(PreparationTaskStatus.CANCELLED);
+                t.setUpdatedAt(now);
+            });
+            preparationTasks.saveAll(allTasks);
+            order.setStatus(OrderStatus.CANCELLED);
+        } else if (allTasks.stream().allMatch(t -> t.getStatus() == PreparationTaskStatus.READY)) {
+            order.setStatus(OrderStatus.READY);
+        } else if (allTasks.stream().anyMatch(t -> t.getStatus() == PreparationTaskStatus.PREPARING
+                || t.getStatus() == PreparationTaskStatus.READY)) {
+            order.setStatus(OrderStatus.PREPARING);
+        } else {
+            order.setStatus(OrderStatus.NEW);
+        }
+        order.setUpdatedAt(now);
+        return OrderDtos.PreparationTaskResponse.from(task);
     }
 
     private OrderStatus parseStatus(String value) {
