@@ -36,6 +36,10 @@ public class BeachMenuItems {
 
     private BigDecimal price;
 
+    /** Display/sale unit for the product, e.g. ADET, PORSIYON, 33 CL, 50 CL. */
+    @Column(name = "unit", nullable = false, length = 24)
+    private String unit = "ADET";
+
     @OneToMany(mappedBy = "menuItem", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<MenuItemTranslation> translations = new ArrayList<>();
 
@@ -56,9 +60,14 @@ public class BeachMenuItems {
 
     @PrePersist
     @PreUpdate
-    private void applyPreparationStationDefault() {
+    private void applyDefaults() {
         if (preparationStation == null) {
             preparationStation = PreparationStation.defaultFor(beachCategory);
+        }
+        if (unit == null || unit.isBlank()) {
+            unit = "ADET";
+        } else {
+            unit = unit.trim();
         }
     }
 
