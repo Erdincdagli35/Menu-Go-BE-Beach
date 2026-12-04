@@ -29,6 +29,9 @@ public class CustomerOrderItem {
     @Column(name = "product_name", nullable = false, length = 255)
     private String productName;
 
+    @Column(name = "unit_label", length = 32)
+    private String unitLabel;
+
     @Column(name = "unit_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitPrice;
 

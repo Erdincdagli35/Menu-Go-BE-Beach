@@ -36,6 +36,9 @@ public class BeachMenuItems {
 
     private BigDecimal price;
 
+    @Column(name = "unit_label", length = 32)
+    private String unitLabel;
+
     @OneToMany(mappedBy = "menuItem", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<MenuItemTranslation> translations = new ArrayList<>();
 

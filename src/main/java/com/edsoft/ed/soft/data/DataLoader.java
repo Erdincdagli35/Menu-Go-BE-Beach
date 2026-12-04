@@ -89,6 +89,18 @@ public class DataLoader {
         };
     }
 
+    private String unitFor(String name) {
+        if (name == null || name.isBlank()) return "adet";
+        return switch (name) {
+            case "Çay", "Nescafe", "Ev Yapımı Limonata", "Soğuk Kahve Çeşitleri" -> "bardak";
+            case "Türk Kahvesi" -> "fincan";
+            case "Küçük Su", "Büyük Su", "Soda", "Ayran", "Tuborg", "Carlsberg", "Sol" -> "şişe";
+            case "Red Bull" -> "kutu";
+            case "Gözleme Çeşitleri", "Patates", "Sigara Böreği", "Bira Tabağı" -> "porsiyon";
+            default -> "adet";
+        };
+    }
+
     private void applyDefaultImagesToExistingItems() {
         List<BeachMenuItems> existingItems = itemRepository.findAllWithTranslations();
         existingItems.forEach(item -> {
@@ -97,6 +109,10 @@ public class DataLoader {
                     .map(MenuItemTranslation::getName)
                     .findFirst()
                     .orElse(null);
+
+            if (item.getUnitLabel() == null || item.getUnitLabel().isBlank()) {
+                item.setUnitLabel(unitFor(turkishName));
+            }
 
             String defaultImageUrl = PRODUCT_IMAGES.get(turkishName);
             if (defaultImageUrl == null) {
@@ -126,6 +142,7 @@ public class DataLoader {
         BeachMenuItems item = new BeachMenuItems();
         item.setPrice(new BigDecimal(price));
         item.setBeachCategory(category);
+        item.setUnitLabel(unitFor(trName));
 
         item.getTranslations().add(new MenuItemTranslation("TR", trName, trDesc, item));
         item.getTranslations().add(new MenuItemTranslation("EN", enName, enDesc, item));

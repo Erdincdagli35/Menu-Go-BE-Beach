@@ -40,7 +40,8 @@ public class BeachMenuService {
                     item.getPrice(),
                     item.getBeachCategory(),
                     item.getImageUrl(),
-                    item.getPreparationStation() == null ? PreparationStation.defaultFor(item.getBeachCategory()) : item.getPreparationStation()
+                    item.getPreparationStation() == null ? PreparationStation.defaultFor(item.getBeachCategory()) : item.getPreparationStation(),
+                    item.getUnitLabel()
             );
         }).toList();
     }
@@ -69,6 +70,7 @@ public class BeachMenuService {
         validateImageUrl(updatedItem.getImageUrl());
         BeachMenuItems existing = getById(id);
         existing.setPrice(updatedItem.getPrice());
+        existing.setUnitLabel(updatedItem.getUnitLabel());
         existing.setBeachCategory(updatedItem.getBeachCategory());
         existing.setPreparationStation(updatedItem.getPreparationStation() == null
                 ? PreparationStation.defaultFor(updatedItem.getBeachCategory()) : updatedItem.getPreparationStation());
