@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
- * Empty database with production settings: V1 through V9 run in order without a baseline row.
+ * Empty database with production settings: V1 through V10 run in order without a baseline row.
  */
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:fresh;DB_CLOSE_DELAY=-1;MODE=PostgreSQL",
@@ -48,7 +48,7 @@ class FreshDatabaseMigrationTests {
     void emptyDatabaseRunsAllMigrationsWithoutBaseline() {
         List<Map<String, Object>> history = jdbc.queryForList(
                 "SELECT \"version\", \"type\", \"success\" FROM \"flyway_schema_history\" WHERE \"version\" IS NOT NULL ORDER BY \"installed_rank\"");
-        assertEquals(List.of("1", "2", "3", "4", "5", "6", "7", "8", "9"), history.stream().map(r -> String.valueOf(r.get("version"))).toList(), history.toString());
+        assertEquals(List.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "10"), history.stream().map(r -> String.valueOf(r.get("version"))).toList(), history.toString());
         assertTrue(history.stream().allMatch(r -> "SQL".equals(r.get("type")) && Boolean.TRUE.equals(r.get("success"))),
                 history.toString());
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'VENUE_LOCATIONS'", Integer.class));

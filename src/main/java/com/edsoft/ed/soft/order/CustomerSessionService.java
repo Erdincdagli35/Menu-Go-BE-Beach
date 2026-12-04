@@ -18,10 +18,13 @@ public class CustomerSessionService {
 
     private final LocationQrTokenRepository qrTokens;
     private final CustomerSessionRepository sessions;
+    private final CustomerSessionOrderRateLimitRepository rateLimits;
 
-    public CustomerSessionService(LocationQrTokenRepository qrTokens, CustomerSessionRepository sessions) {
+    public CustomerSessionService(LocationQrTokenRepository qrTokens, CustomerSessionRepository sessions,
+            CustomerSessionOrderRateLimitRepository rateLimits) {
         this.qrTokens = qrTokens;
         this.sessions = sessions;
+        this.rateLimits = rateLimits;
     }
 
     @Transactional
@@ -43,7 +46,9 @@ public class CustomerSessionService {
         session.setCreatedAt(now);
         session.setLastSeenAt(now);
         session.setExpiresAt(now.plus(MAX_SESSION_LIFETIME));
-        sessions.save(session);
+        CustomerSession saved = sessions.save(session);
+        // Every session gets its quota row at creation; V10 backfills sessions that already existed.
+        rateLimits.save(new CustomerSessionOrderRateLimit(saved.getId(), now, 0));
         VenueLocation l = qr.getLocation();
         return new OrderDtos.CustomerSessionResponse(raw, new OrderDtos.LocationResponse(l.getId(), l.getDisplayName(), l.getLocationType()));
     }

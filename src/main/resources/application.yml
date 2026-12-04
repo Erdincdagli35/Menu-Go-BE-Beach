@@ -41,3 +41,7 @@ app:
       password: ${ADMIN_PASSWORD:}
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:4200,https://terasotelmenugo-beach-test.up.railway.app}
+  orders:
+    rate-limit:
+      max-requests: ${ORDER_RATE_LIMIT_MAX_REQUESTS:20}
+      window-seconds: ${ORDER_RATE_LIMIT_WINDOW_SECONDS:60}
