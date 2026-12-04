@@ -90,6 +90,7 @@ public class DataLoader {
     }
 
     private String unitFor(String name) {
+        if (name == null || name.isBlank()) return "adet";
         return switch (name) {
             case "Çay", "Nescafe", "Ev Yapımı Limonata", "Soğuk Kahve Çeşitleri" -> "bardak";
             case "Türk Kahvesi" -> "fincan";
