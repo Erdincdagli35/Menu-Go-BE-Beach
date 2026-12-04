@@ -59,7 +59,7 @@ class OrderApiIntegrationTests {
 
     private BeachMenuItems product(String tr, String en, String price, boolean outOfStock) {
         BeachMenuItems p = new BeachMenuItems();
-        p.setBeachCategory(BeachCategory.HotDrinks);
+        p.setBeachCategory("Burger".equalsIgnoreCase(tr) ? BeachCategory.Burgers : BeachCategory.HotDrinks);
         p.setPrice(new BigDecimal(price));
         p.setOutOfStock(outOfStock);
         MenuItemTranslation a = new MenuItemTranslation();
@@ -424,6 +424,52 @@ class OrderApiIntegrationTests {
                 .andExpect(status().isBadRequest());
     }
 
+
+    @Test
+    void mixedOrderCreatesIndependentBarAndKitchenQueuesAndAggregatesStatus() throws Exception {
+        MvcResult created = place(order("MIXED", "[{\"productId\":" + coffeeId + ",\"quantity\":2},{\"productId\":" + burgerId + ",\"quantity\":1}]"));
+        assertEquals(201, created.getResponse().getStatus());
+        JsonNode response = json.readTree(created.getResponse().getContentAsString());
+        Long orderId = response.get("id").asLong();
+        assertEquals("BAR", response.get("items").get(0).get("preparationStation").asText());
+        assertEquals("KITCHEN", response.get("items").get(1).get("preparationStation").asText());
+
+        Admin admin = login();
+        mvc.perform(get("/api/orders/preparation").session(admin.session).param("station", "BAR"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].items.length()").value(1))
+                .andExpect(jsonPath("$.content[0].items[0].productName").value("Kahve"));
+        mvc.perform(get("/api/orders/preparation").session(admin.session).param("station", "KITCHEN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.content[0].items.length()").value(1))
+                .andExpect(jsonPath("$.content[0].items[0].productName").value("Burger"));
+
+        mvc.perform(admin(put("/api/orders/" + orderId + "/preparation/BAR/status"), admin)
+                        .content("{\"status\":\"PREPARING\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PREPARING"));
+        assertEquals(OrderStatus.PREPARING, orderRepository.findById(orderId).orElseThrow().getStatus());
+
+        mvc.perform(admin(put("/api/orders/" + orderId + "/preparation/BAR/status"), admin)
+                        .content("{\"status\":\"READY\"}"))
+                .andExpect(status().isOk());
+        assertEquals(OrderStatus.PREPARING, orderRepository.findById(orderId).orElseThrow().getStatus());
+
+        mvc.perform(admin(put("/api/orders/" + orderId + "/preparation/KITCHEN/status"), admin)
+                        .content("{\"status\":\"PREPARING\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(admin(put("/api/orders/" + orderId + "/preparation/KITCHEN/status"), admin)
+                        .content("{\"status\":\"READY\"}"))
+                .andExpect(status().isOk());
+        assertEquals(OrderStatus.READY, orderRepository.findById(orderId).orElseThrow().getStatus());
+
+        mvc.perform(admin(put("/api/orders/" + orderId + "/status"), admin)
+                        .content("{\"status\":\"DELIVERED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DELIVERED"));
+    }
 
     // ---- helpers ----
 
