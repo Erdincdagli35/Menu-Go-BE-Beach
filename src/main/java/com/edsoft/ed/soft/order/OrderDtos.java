@@ -27,7 +27,7 @@ public final class OrderDtos {
 
     public record ItemResponse(Long id, Long productId, String productName,
                                BigDecimal unitPrice, int quantity, BigDecimal lineTotal,
-                               PreparationStation preparationStation) {}
+                               PreparationStation preparationStation, String unit) {}
 
     public record PreparationTaskResponse(Long id, Long orderId, String locationName,
                                           PreparationStation station, PreparationTaskStatus status,
@@ -37,7 +37,8 @@ public final class OrderDtos {
             List<ItemResponse> lines = order.getItems().stream()
                     .filter(item -> item.getPreparationStation() == task.getStation())
                     .map(item -> new ItemResponse(item.getId(), item.getProductId(), item.getProductName(),
-                            item.getUnitPrice(), item.getQuantity(), item.getLineTotal(), item.getPreparationStation()))
+                            item.getUnitPrice(), item.getQuantity(), item.getLineTotal(),
+                            item.getPreparationStation(), item.getUnit()))
                     .toList();
             return new PreparationTaskResponse(task.getId(), order.getId(),
                     order.getLocation() == null ? null : order.getLocation().getDisplayName(),
@@ -55,7 +56,8 @@ public final class OrderDtos {
             return new OrderResponse(o.getId(), o.getTableCode(), o.getLocation() == null ? null : o.getLocation().getDisplayName(),
                     o.getStatus(), o.getNote(), o.getTotalAmount(), o.getCreatedAt(), o.getUpdatedAt(),
                     o.getItems().stream().map(i -> new ItemResponse(i.getId(), i.getProductId(),
-                            i.getProductName(), i.getUnitPrice(), i.getQuantity(), i.getLineTotal(), i.getPreparationStation())).toList(), trackingToken);
+                            i.getProductName(), i.getUnitPrice(), i.getQuantity(), i.getLineTotal(),
+                            i.getPreparationStation(), i.getUnit())).toList(), trackingToken);
         }
     }
 
