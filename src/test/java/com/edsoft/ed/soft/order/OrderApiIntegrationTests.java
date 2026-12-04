@@ -295,17 +295,14 @@ class OrderApiIntegrationTests {
     // ---- anonymous QR-menu contract (reported 403 regression) ----
 
     @Test
-    void anonymousPostWithBrowserHeadersCreatesOrderWithoutSessionOrCookie() throws Exception {
-        // exactly what the QR menu sends: JSON + allowed Origin, no cookie, no session, no CSRF header, no tableCode
+    void anonymousPostWithoutVerifiedQrSessionIsRejected() throws Exception {
+        // Public order creation remains CSRF-exempt, but must carry the capability issued by a valid QR.
         mvc.perform(post("/api/orders").header("Origin", "http://localhost:4200")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}"))
-                .andExpect(status().isCreated())
-                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:4200"))
-                .andExpect(header().doesNotExist("Set-Cookie"))
-                .andExpect(request().sessionAttributeDoesNotExist("SPRING_SECURITY_CONTEXT"))
-                .andExpect(jsonPath("$.status").value("NEW"));
-        assertEquals(1, orderRepository.count());
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().doesNotExist("Set-Cookie"));
+        assertEquals(0, orderRepository.count());
     }
 
     @Test
