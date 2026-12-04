@@ -77,6 +77,9 @@ public class WebConfig {
                         // anonymous 403, hiding the real failure. /error only renders the error body.
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/menu/**", "/api/public/**", "/api/orders/public/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/admin/staff").hasAnyRole("ADMIN", "MANAGER")
+                        .requestMatchers(HttpMethod.POST, "/api/admin/staff").hasAnyRole("ADMIN", "MANAGER")
+                        .requestMatchers(HttpMethod.PUT, "/api/admin/staff/*/locations/*/role").hasAnyRole("ADMIN", "MANAGER")
                         .requestMatchers(HttpMethod.GET, "/api/orders/preparation").hasAnyRole("ADMIN", "MANAGER", "KITCHEN", "BAR")
                         .requestMatchers(HttpMethod.PUT, "/api/orders/*/preparation/*/status").hasAnyRole("ADMIN", "KITCHEN", "BAR")
                         .requestMatchers(HttpMethod.GET, "/api/orders").hasAnyRole("ADMIN", "MANAGER", "WAITER")
