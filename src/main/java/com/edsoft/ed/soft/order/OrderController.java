@@ -8,18 +8,25 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/orders")
 public class OrderController {
     private final OrderService orderService;
+    private final CustomerSessionService customerSessions;
+    private final OrderRateLimitService orderRateLimit;
 
-    public OrderController(OrderService orderService) {
+    public OrderController(OrderService orderService, CustomerSessionService customerSessions,
+            OrderRateLimitService orderRateLimit) {
         this.orderService = orderService;
+        this.customerSessions = customerSessions;
+        this.orderRateLimit = orderRateLimit;
     }
 
     /**
      * Public, but bound to a verified umbrella: the caller must present the customer session token obtained from
-     * POST /api/public/customer-sessions in the X-Customer-Session header. The umbrella comes from that session.
+     * POST /api/public/customer-sessions in the X-Customer-Session header.
      */
     @PostMapping
     public ResponseEntity<OrderDtos.OrderResponse> create(@RequestBody(required = false) OrderDtos.CreateOrderRequest request,
             @RequestHeader(value = "X-Customer-Session", required = false) String customerSession) {
+        CustomerSession activeSession = customerSessions.requireActive(customerSession);
+        orderRateLimit.consume(activeSession.getId());
         return ResponseEntity.status(HttpStatus.CREATED).body(orderService.create(request, customerSession));
     }
 
