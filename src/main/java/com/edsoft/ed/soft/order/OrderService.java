@@ -3,7 +3,6 @@ package com.edsoft.ed.soft.order;
 import com.edsoft.ed.soft.model.BeachMenuItems;
 import com.edsoft.ed.soft.model.MenuItemTranslation;
 import com.edsoft.ed.soft.repository.MenuRepository;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -31,29 +30,24 @@ public class OrderService {
     private final CustomerSessionService customerSessions;
     private final OrderTrackingTokenRepository trackingTokens;
     private final OrderPreparationTaskRepository preparationTasks;
-    private final boolean requireCustomerSession;
 
     public OrderService(OrderRepository orderRepository, MenuRepository menuRepository,
                         CustomerSessionService customerSessions, OrderTrackingTokenRepository trackingTokens,
-                        OrderPreparationTaskRepository preparationTasks,
-                        @Value("${app.orders.require-customer-session:true}") boolean requireCustomerSession) {
+                        OrderPreparationTaskRepository preparationTasks) {
         this.orderRepository = orderRepository;
         this.menuRepository = menuRepository;
         this.customerSessions = customerSessions;
         this.trackingTokens = trackingTokens;
         this.preparationTasks = preparationTasks;
-        this.requireCustomerSession = requireCustomerSession;
     }
 
     @Transactional
     public OrderDtos.OrderResponse create(OrderDtos.CreateOrderRequest req, String customerSessionToken) {
         // Authorization first: no session, no order, and nothing about the cart is revealed to an unverified caller.
-        CustomerSession customerSession = null;
-        if (customerSessionToken != null && !customerSessionToken.isBlank()) {
-            customerSession = customerSessions.requireActive(customerSessionToken);
-        } else if (requireCustomerSession) {
+        if (customerSessionToken == null || customerSessionToken.isBlank()) {
             throw new OrderException(HttpStatus.UNAUTHORIZED, "Customer session is missing, expired or revoked");
         }
+        CustomerSession customerSession = customerSessions.requireActive(customerSessionToken);
         if (req == null) {
             throw new OrderException(HttpStatus.BAD_REQUEST, "Request body is required");
         }
