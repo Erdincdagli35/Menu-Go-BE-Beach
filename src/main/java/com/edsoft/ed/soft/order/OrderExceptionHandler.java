@@ -1,5 +1,6 @@
 package com.edsoft.ed.soft.order;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -19,7 +20,11 @@ public class OrderExceptionHandler {
 
     @ExceptionHandler(OrderException.class)
     ResponseEntity<Map<String, Object>> handle(OrderException ex) {
-        return body(ex.getStatus(), ex.getErrors());
+        HttpHeaders headers = new HttpHeaders();
+        if (ex.getRetryAfterSeconds() != null) {
+            headers.set(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()));
+        }
+        return body(ex.getStatus(), ex.getErrors(), headers);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -38,7 +43,11 @@ public class OrderExceptionHandler {
     }
 
     private ResponseEntity<Map<String, Object>> body(HttpStatus status, List<String> errors) {
-        return ResponseEntity.status(status).body(Map.of(
+        return body(status, errors, new HttpHeaders());
+    }
+
+    private ResponseEntity<Map<String, Object>> body(HttpStatus status, List<String> errors, HttpHeaders headers) {
+        return ResponseEntity.status(status).headers(headers).body(Map.of(
                 "status", status.value(), "error", status.getReasonPhrase(), "messages", errors));
     }
 }
