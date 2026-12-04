@@ -225,15 +225,34 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public OrderDtos.PreparationQueueResponse listPreparation(PreparationStation station, PreparationTaskStatus status) {
-        List<OrderPreparationTask> tasks = status == null
-                ? preparationTasks.findByStationOrderByCreatedAtAsc(station)
-                : preparationTasks.findByStationAndStatusOrderByCreatedAtAsc(station, status);
+        return listPreparation(station, status, null);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderDtos.PreparationQueueResponse listPreparation(
+            PreparationStation station, PreparationTaskStatus status, Long locationId) {
+        List<OrderPreparationTask> tasks;
+        if (locationId == null) {
+            tasks = status == null
+                    ? preparationTasks.findByStationOrderByCreatedAtAsc(station)
+                    : preparationTasks.findByStationAndStatusOrderByCreatedAtAsc(station, status);
+        } else {
+            tasks = status == null
+                    ? preparationTasks.findByStationAndOrder_Location_IdOrderByCreatedAtAsc(station, locationId)
+                    : preparationTasks.findByStationAndStatusAndOrder_Location_IdOrderByCreatedAtAsc(station, status, locationId);
+        }
         return new OrderDtos.PreparationQueueResponse(tasks.stream()
                 .map(OrderDtos.PreparationTaskResponse::from).toList());
     }
 
     @Transactional
     public OrderDtos.PreparationTaskResponse updatePreparationStatus(Long orderId, PreparationStation station, String rawStatus) {
+        return updatePreparationStatus(orderId, station, rawStatus, null);
+    }
+
+    @Transactional
+    public OrderDtos.PreparationTaskResponse updatePreparationStatus(
+            Long orderId, PreparationStation station, String rawStatus, Long locationId) {
         PreparationTaskStatus next;
         try {
             next = PreparationTaskStatus.valueOf(rawStatus == null ? "" : rawStatus.trim().toUpperCase());
@@ -241,7 +260,10 @@ public class OrderService {
             throw new OrderException(HttpStatus.BAD_REQUEST, "status must be one of NEW, PREPARING, READY, CANCELLED");
         }
         OrderPreparationTask task = preparationTasks.findByOrderIdOrderByIdAsc(orderId).stream()
-                .filter(candidate -> candidate.getStation() == station).findFirst()
+                .filter(candidate -> candidate.getStation() == station)
+                .filter(candidate -> locationId == null || (candidate.getOrder().getLocation() != null
+                        && locationId.equals(candidate.getOrder().getLocation().getId())))
+                .findFirst()
                 .orElseThrow(() -> new OrderException(HttpStatus.NOT_FOUND, "Preparation task not found"));
         if (!task.getStatus().allowedNext().contains(next)) {
             throw new OrderException(HttpStatus.CONFLICT,
