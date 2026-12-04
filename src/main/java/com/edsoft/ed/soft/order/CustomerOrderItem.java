@@ -35,4 +35,8 @@ public class CustomerOrderItem {
 
     @Column(name = "line_total", nullable = false, precision = 12, scale = 2)
     private BigDecimal lineTotal;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "preparation_station", nullable = false, length = 16)
+    private PreparationStation preparationStation;
 }
