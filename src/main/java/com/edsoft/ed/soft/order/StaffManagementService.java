@@ -139,6 +139,42 @@ public class StaffManagementService {
         if (changed == 0) throw notFound("Staff user not found");
     }
 
+    /** Manager operations are strictly constrained to the location bound to the authenticated session. */
+    @Transactional(readOnly = true)
+    public List<StaffManagementDtos.StaffResponse> listForManager(Long locationId, StaffPrincipal manager) {
+        requireManagerLocation(locationId, manager);
+        return list(locationId);
+    }
+
+    @Transactional
+    public StaffManagementDtos.StaffResponse createForManager(
+            StaffManagementDtos.CreateStaffRequest request, StaffPrincipal manager) {
+        if (request == null) throw badRequest("Request body is required");
+        requireManagerLocation(request.locationId(), manager);
+        return create(request);
+    }
+
+    @Transactional
+    public StaffManagementDtos.StaffResponse assignRoleForManager(
+            Long staffId, Long locationId, StaffManagementDtos.UpdateStaffRoleRequest request,
+            StaffPrincipal manager) {
+        requireManagerLocation(locationId, manager);
+        Integer assignmentCount = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM staff_user_location_roles WHERE staff_user_id = ? AND location_id = ?",
+                Integer.class, staffId, locationId);
+        if (assignmentCount == null || assignmentCount == 0) {
+            throw new OrderException(HttpStatus.NOT_FOUND, "Staff assignment not found in your location");
+        }
+        return assignRole(staffId, locationId, request);
+    }
+
+    private void requireManagerLocation(Long locationId, StaffPrincipal manager) {
+        if (manager == null || !"MANAGER".equals(manager.role())
+                || locationId == null || !locationId.equals(manager.locationId())) {
+            throw new OrderException(HttpStatus.FORBIDDEN, "Manager access is limited to the assigned location");
+        }
+    }
+
     private StaffManagementDtos.StaffResponse findForLocation(Long staffId, Long locationId) {
         return jdbc.queryForObject("""
                 SELECT u.id, u.username, u.display_name, u.active, l.id AS location_id,
