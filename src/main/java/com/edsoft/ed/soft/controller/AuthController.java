@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.dao.DataAccessException;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -20,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.util.StringUtils;
+import com.edsoft.ed.soft.order.StaffAuthService;
+import com.edsoft.ed.soft.order.StaffPrincipal;
 
 import java.util.Map;
 
@@ -29,13 +32,16 @@ public class AuthController {
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
     private final AdminLoginAttemptService loginAttempts;
+    private final StaffAuthService staffAuthService;
 
     public AuthController(AuthenticationManager authenticationManager,
                           SecurityContextRepository securityContextRepository,
-                          AdminLoginAttemptService loginAttempts) {
+                          AdminLoginAttemptService loginAttempts,
+                          StaffAuthService staffAuthService) {
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
         this.loginAttempts = loginAttempts;
+        this.staffAuthService = staffAuthService;
     }
 
     @GetMapping("/csrf")
@@ -90,6 +96,81 @@ public class AuthController {
         }
     }
 
+
+    @PostMapping("/staff/login")
+    public ResponseEntity<?> staffLogin(@RequestBody(required = false) StaffLoginRequest loginRequest,
+                                        HttpServletRequest request,
+                                        HttpServletResponse response) {
+        if (loginRequest == null || !StringUtils.hasText(loginRequest.username())
+                || !StringUtils.hasText(loginRequest.password())
+                || loginRequest.locationId() == null || loginRequest.locationId() <= 0) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "authenticated", false, "message", "Username, password and locationId are required"));
+        }
+
+        String throttleKey = "staff:" + loginRequest.username().trim().toLowerCase(java.util.Locale.ROOT);
+        try {
+            if (loginAttempts.isBlocked(throttleKey, request.getRemoteAddr())) {
+                return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                        .header(HttpHeaders.RETRY_AFTER, String.valueOf(loginAttempts.retryAfterSeconds()))
+                        .body(Map.of("authenticated", false,
+                                "message", "Too many failed login attempts. Try again later."));
+            }
+
+            StaffPrincipal staff = staffAuthService.authenticate(
+                    loginRequest.username(), loginRequest.password(), loginRequest.locationId());
+            loginAttempts.clearUsernameFailures(throttleKey);
+            request.getSession(true);
+            request.changeSessionId();
+            Authentication authentication = UsernamePasswordAuthenticationToken.authenticated(
+                    staff, null, staff.getAuthorities());
+            SecurityContext context = SecurityContextHolder.createEmptyContext();
+            context.setAuthentication(authentication);
+            SecurityContextHolder.setContext(context);
+            securityContextRepository.saveContext(context, request, response);
+            return ResponseEntity.ok(Map.of(
+                    "authenticated", true,
+                    "username", staff.username(),
+                    "displayName", staff.displayName(),
+                    "role", staff.role(),
+                    "locationId", staff.locationId(),
+                    "locationName", staff.locationName()));
+        } catch (BadCredentialsException exception) {
+            SecurityContextHolder.clearContext();
+            try {
+                loginAttempts.recordFailure(throttleKey, request.getRemoteAddr());
+            } catch (DataAccessException databaseException) {
+                return databaseUnavailable();
+            }
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
+                    "authenticated", false, "message", "Invalid username or password"));
+        } catch (DataAccessException exception) {
+            SecurityContextHolder.clearContext();
+            return databaseUnavailable();
+        }
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<?> currentUser(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("authenticated", false));
+        }
+        if (authentication.getPrincipal() instanceof StaffPrincipal staff) {
+            return ResponseEntity.ok(Map.of(
+                    "authenticated", true,
+                    "username", staff.username(),
+                    "displayName", staff.displayName(),
+                    "role", staff.role(),
+                    "locationId", staff.locationId(),
+                    "locationName", staff.locationName()));
+        }
+        return ResponseEntity.ok(Map.of(
+                "authenticated", true,
+                "username", authentication.getName(),
+                "role", "ADMIN"));
+    }
+
     private ResponseEntity<Map<String, Object>> databaseUnavailable() {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(Map.of("authenticated", false,
@@ -97,4 +178,5 @@ public class AuthController {
     }
 
     public record LoginRequest(String username, String password) {}
+    public record StaffLoginRequest(String username, String password, Long locationId) {}
 }
