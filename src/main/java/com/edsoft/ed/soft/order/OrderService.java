@@ -194,10 +194,7 @@ public class OrderService {
         } else {
             result = status == null || status.isBlank()
                     ? orderRepository.findByLocation_Id(locationId, pr)
-                    : orderRepository.findAll(pr).map(order -> order);
-            if (status != null && !status.isBlank()) {
-                result = orderRepository.findByLocation_IdAndStatus(locationId, parseStatus(status), pr);
-            }
+                    : orderRepository.findByLocation_IdAndStatus(locationId, parseStatus(status), pr);
         }
         return new OrderDtos.PageResponse(result.map(OrderDtos.OrderResponse::from).getContent(),
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
