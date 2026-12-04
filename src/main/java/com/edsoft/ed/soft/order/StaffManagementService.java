@@ -151,6 +151,9 @@ public class StaffManagementService {
             StaffManagementDtos.CreateStaffRequest request, StaffPrincipal manager) {
         if (request == null) throw badRequest("Request body is required");
         requireManagerLocation(request.locationId(), manager);
+        if (request.role() != null && "MANAGER".equalsIgnoreCase(request.role().trim())) {
+            throw new OrderException(HttpStatus.FORBIDDEN, "Managers cannot create another manager account");
+        }
         return create(request);
     }
 
@@ -159,6 +162,9 @@ public class StaffManagementService {
             Long staffId, Long locationId, StaffManagementDtos.UpdateStaffRoleRequest request,
             StaffPrincipal manager) {
         requireManagerLocation(locationId, manager);
+        if (request != null && request.role() != null && "MANAGER".equalsIgnoreCase(request.role().trim())) {
+            throw new OrderException(HttpStatus.FORBIDDEN, "Managers cannot assign the MANAGER role");
+        }
         Integer assignmentCount = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM staff_user_location_roles WHERE staff_user_id = ? AND location_id = ?",
                 Integer.class, staffId, locationId);
