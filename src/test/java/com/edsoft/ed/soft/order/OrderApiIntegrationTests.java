@@ -247,7 +247,7 @@ class OrderApiIntegrationTests {
                 .andExpect(status().isForbidden());
         assertEquals(OrderStatus.NEW, orderRepository.findById(id).orElseThrow().getStatus());
 
-        mvc.perform(admin(put("/api/orders/" + id + "/status"), admin).content("{\"status\":\"preparing\"}"))
+        mvc.perform(admin(put("/api/orders/" + id + "/preparation/BAR/status"), admin).content("{\"status\":\"preparing\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PREPARING"));
         assertEquals(OrderStatus.PREPARING, orderRepository.findById(id).orElseThrow().getStatus());
@@ -258,15 +258,17 @@ class OrderApiIntegrationTests {
         Long id = createOrderId();
         Admin admin = login();
         String url = "/api/orders/" + id + "/status";
+        String stationUrl = "/api/orders/" + id + "/preparation/BAR/status";
         mvc.perform(admin(put(url), admin).content("{\"status\":\"DELIVERED\"}")).andExpect(status().isConflict());
-        mvc.perform(admin(put(url), admin).content("{\"status\":\"PREPARING\"}")).andExpect(status().isOk());
-        mvc.perform(admin(put(url), admin).content("{\"status\":\"READY\"}")).andExpect(status().isOk());
+        mvc.perform(admin(put(url), admin).content("{\"status\":\"PREPARING\"}")).andExpect(status().isConflict());
+        mvc.perform(admin(put(stationUrl), admin).content("{\"status\":\"PREPARING\"}")).andExpect(status().isOk());
+        mvc.perform(admin(put(stationUrl), admin).content("{\"status\":\"READY\"}")).andExpect(status().isOk());
         mvc.perform(admin(put(url), admin).content("{\"status\":\"DELIVERED\"}")).andExpect(status().isOk());
         mvc.perform(admin(put(url), admin).content("{\"status\":\"CANCELLED\"}")).andExpect(status().isConflict());
-        mvc.perform(admin(put(url), admin).content("{\"status\":\"nope\"}")).andExpect(status().isBadRequest());
-        mvc.perform(admin(put(url), admin).content("{}")).andExpect(status().isBadRequest());
-        mvc.perform(admin(put(url), admin).content("{bad")).andExpect(status().isBadRequest());
-        mvc.perform(admin(put("/api/orders/999999/status"), admin).content("{\"status\":\"PREPARING\"}"))
+        mvc.perform(admin(put(stationUrl), admin).content("{\"status\":\"nope\"}")).andExpect(status().isBadRequest());
+        mvc.perform(admin(put(stationUrl), admin).content("{}")).andExpect(status().isBadRequest());
+        mvc.perform(admin(put(stationUrl), admin).content("{bad")).andExpect(status().isBadRequest());
+        mvc.perform(admin(put("/api/orders/999999/preparation/BAR/status"), admin).content("{\"status\":\"PREPARING\"}"))
                 .andExpect(status().isNotFound());
     }
 
