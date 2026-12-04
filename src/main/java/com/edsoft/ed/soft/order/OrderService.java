@@ -133,6 +133,7 @@ public class OrderService {
             item.setProductId(p.getId());
             item.setProductName(snapshotName(p, req.lang()));
             item.setUnitPrice(unit);
+            item.setUnit(p.getUnit() == null || p.getUnit().isBlank() ? "ADET" : p.getUnit().trim());
             item.setQuantity(e.getValue());
             item.setLineTotal(lineTotal);
             item.setPreparationStation(p.getPreparationStation() == null
