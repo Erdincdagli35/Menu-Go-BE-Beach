@@ -79,6 +79,8 @@ public class WebConfig {
                         .requestMatchers(HttpMethod.GET, "/api/menu/**", "/api/public/**", "/api/orders/public/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/orders/preparation").hasAnyRole("ADMIN", "MANAGER", "KITCHEN", "BAR")
                         .requestMatchers(HttpMethod.PUT, "/api/orders/*/preparation/*/status").hasAnyRole("ADMIN", "KITCHEN", "BAR")
+                        .requestMatchers(HttpMethod.GET, "/api/orders").hasAnyRole("ADMIN", "MANAGER", "WAITER")
+                        .requestMatchers(HttpMethod.PUT, "/api/orders/*/status").hasAnyRole("ADMIN", "WAITER")
                         .requestMatchers(HttpMethod.POST, "/api/orders", "/api/public/customer-sessions").permitAll()
                         .anyRequest().hasRole("ADMIN"))
                 .logout(logout -> logout.logoutUrl("/api/auth/logout")
