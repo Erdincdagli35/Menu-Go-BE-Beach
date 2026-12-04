@@ -16,19 +16,25 @@ public class BeachMenu {
     private BeachCategory category;
     private String imageUrl;
     private PreparationStation preparationStation;
+    private String unitLabel;
 
     public BeachMenu(Long id, String name, String description,
                      BigDecimal price, BeachCategory category) {
-        this(id, name, description, price, category, null, PreparationStation.defaultFor(category));
+        this(id, name, description, price, category, null, PreparationStation.defaultFor(category), null);
     }
 
     public BeachMenu(Long id, String name, String description,
                      BigDecimal price, BeachCategory category, String imageUrl) {
-        this(id, name, description, price, category, imageUrl, PreparationStation.defaultFor(category));
+        this(id, name, description, price, category, imageUrl, PreparationStation.defaultFor(category), null);
     }
 
     public BeachMenu(Long id, String name, String description,
                      BigDecimal price, BeachCategory category, String imageUrl, PreparationStation preparationStation) {
+        this(id, name, description, price, category, imageUrl, preparationStation, null);
+    }
+
+    public BeachMenu(Long id, String name, String description, BigDecimal price, BeachCategory category,
+                     String imageUrl, PreparationStation preparationStation, String unitLabel) {
         this.id = id;
         this.name = name;
         this.description = description;
@@ -36,5 +42,6 @@ public class BeachMenu {
         this.category = category;
         this.imageUrl = imageUrl;
         this.preparationStation = preparationStation;
+        this.unitLabel = unitLabel;
     }
 }
