@@ -15,14 +15,12 @@ ALTER TABLE items
 ALTER TABLE customer_order_items
     ADD COLUMN IF NOT EXISTS preparation_station VARCHAR(16);
 
-UPDATE customer_order_items coi
-SET preparation_station = CASE
-    WHEN i.preparation_station IN ('BAR', 'KITCHEN') THEN i.preparation_station
-    ELSE 'KITCHEN'
-END
-FROM items i
-WHERE coi.product_id = i.id
-  AND coi.preparation_station IS NULL;
+UPDATE customer_order_items
+SET preparation_station = COALESCE(
+    (SELECT i.preparation_station FROM items i WHERE i.id = customer_order_items.product_id),
+    'KITCHEN'
+)
+WHERE preparation_station IS NULL;
 
 UPDATE customer_order_items
 SET preparation_station = 'KITCHEN'
