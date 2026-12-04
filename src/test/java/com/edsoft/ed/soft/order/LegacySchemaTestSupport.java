@@ -35,6 +35,8 @@ import java.util.List;
 abstract class LegacySchemaTestSupport {
     @LocalServerPort int port;
     @Autowired MenuRepository menuRepository;
+    @Autowired LocationService locationService;
+    @Autowired CustomerSessionService customerSessionService;
     private final HttpClient client = HttpClient.newHttpClient();
 
     long product() {
@@ -48,13 +50,16 @@ abstract class LegacySchemaTestSupport {
         return menuRepository.save(p).getId();
     }
 
-    /** What the Angular QR menu sends: JSON + Origin, no cookie, no CSRF header, no tableCode. */
-    HttpResponse<String> anonymousPost(long productId) throws Exception {
+    /** Real HTTP order request authenticated by a synthetic QR-derived customer session. */
+    HttpResponse<String> authenticatedPost(long productId) throws Exception {
+        OrderDtos.LocationCreatedResponse location = locationService.create("LEGACY-SCHEMA-TEST", "UMBRELLA");
+        String session = customerSessionService.create(location.qrToken()).sessionToken();
         HttpRequest req = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/orders"))
                 .header("Content-Type", "application/json")
                 .header("Origin", "https://terasotelmenugo-beach-test.up.railway.app")
+                .header("X-Customer-Session", session)
                 .POST(HttpRequest.BodyPublishers.ofString(
-                        "{\"items\":[{\"productId\":" + productId + ",\"quantity\":1}]}"))
+                        "{\"items\":[{\"productId\":" + productId + ",\"quantity\":1]}]}"))
                 .build();
         return client.send(req, HttpResponse.BodyHandlers.ofString());
     }
