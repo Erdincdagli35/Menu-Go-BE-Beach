@@ -8,7 +8,7 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 
-/** Order line. Name and price are snapshots taken at order time. */
+/** Order line. Name, price and unit are snapshots taken at order time. */
 @Entity
 @Table(name = "customer_order_items")
 @Getter
@@ -31,6 +31,9 @@ public class CustomerOrderItem {
 
     @Column(name = "unit_price", nullable = false, precision = 12, scale = 2)
     private BigDecimal unitPrice;
+
+    @Column(name = "unit", nullable = false, length = 24)
+    private String unit = "ADET";
 
     @Column(nullable = false)
     private int quantity;
