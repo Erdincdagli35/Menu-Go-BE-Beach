@@ -1,34 +1,7 @@
-ALTER TABLE items
-    ADD COLUMN IF NOT EXISTS preparation_station VARCHAR(16);
-
-UPDATE items
-SET preparation_station = CASE
-    WHEN beach_category IN ('HotDrinks', 'ColdDrinks', 'Beer') THEN 'BAR'
-    ELSE 'KITCHEN'
-END
-WHERE preparation_station IS NULL;
-
-ALTER TABLE items
-    ALTER COLUMN preparation_station SET DEFAULT 'KITCHEN',
-    ALTER COLUMN preparation_station SET NOT NULL;
-
+-- Product rows are managed by Hibernate (the legacy items table is not Flyway-owned).
+-- The product entity adds preparation_station with ddl-auto=update; the lifecycle callback supplies its default.
 ALTER TABLE customer_order_items
-    ADD COLUMN IF NOT EXISTS preparation_station VARCHAR(16);
-
-UPDATE customer_order_items
-SET preparation_station = COALESCE(
-    (SELECT i.preparation_station FROM items i WHERE i.id = customer_order_items.product_id),
-    'KITCHEN'
-)
-WHERE preparation_station IS NULL;
-
-UPDATE customer_order_items
-SET preparation_station = 'KITCHEN'
-WHERE preparation_station IS NULL;
-
-ALTER TABLE customer_order_items
-    ALTER COLUMN preparation_station SET DEFAULT 'KITCHEN',
-    ALTER COLUMN preparation_station SET NOT NULL;
+    ADD COLUMN IF NOT EXISTS preparation_station VARCHAR(16) DEFAULT 'KITCHEN' NOT NULL;
 
 CREATE TABLE IF NOT EXISTS order_preparation_tasks (
     id BIGSERIAL PRIMARY KEY,
