@@ -2,6 +2,7 @@ package com.edsoft.ed.soft.order;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -18,10 +19,8 @@ public class OrderController {
         this.orderRateLimit = orderRateLimit;
     }
 
-    /**
-     * Public, but bound to a verified umbrella: the caller must present the customer session token obtained from
-     * POST /api/public/customer-sessions in the X-Customer-Session header.
-     */
+    /** Public, but bound to a verified umbrella: the caller must present the customer session token obtained from
+     * POST /api/public/customer-sessions in the X-Customer-Session header. */
     @PostMapping
     public ResponseEntity<OrderDtos.OrderResponse> create(@RequestBody(required = false) OrderDtos.CreateOrderRequest request,
             @RequestHeader(value = "X-Customer-Session", required = false) String customerSession) {
@@ -37,18 +36,39 @@ public class OrderController {
         return orderService.track(id, token);
     }
 
-    /** ADMIN only. */
+    /** ADMIN sees all orders; MANAGER sees their location; WAITER sees READY orders at their location. */
     @GetMapping
     public OrderDtos.PageResponse list(@RequestParam(required = false) String status,
                                        @RequestParam(defaultValue = "0") int page,
-                                       @RequestParam(defaultValue = "20") int size) {
-        return orderService.list(status, page, size);
+                                       @RequestParam(defaultValue = "20") int size,
+                                       Authentication authentication) {
+        if (hasRole(authentication, "ADMIN")) return orderService.list(status, page, size);
+        if (authentication != null && authentication.getPrincipal() instanceof StaffPrincipal staff) {
+            if ("MANAGER".equals(staff.role())) {
+                return orderService.list(status, page, size, staff.locationId(), false);
+            }
+            if ("WAITER".equals(staff.role())) {
+                return orderService.list(null, page, size, staff.locationId(), true);
+            }
+        }
+        throw new OrderException(HttpStatus.FORBIDDEN, "This role cannot view operational orders");
     }
 
-    /** ADMIN only (+ CSRF). */
+    /** Only ADMIN may manage all order states; WAITER may confirm delivery of a READY order in their location. */
     @PutMapping("/{id}/status")
     public OrderDtos.OrderResponse updateStatus(@PathVariable Long id,
-                                                @RequestBody(required = false) OrderDtos.StatusUpdateRequest request) {
-        return orderService.updateStatus(id, request);
+                                                @RequestBody(required = false) OrderDtos.StatusUpdateRequest request,
+                                                Authentication authentication) {
+        if (hasRole(authentication, "ADMIN")) return orderService.updateStatus(id, request);
+        if (authentication != null && authentication.getPrincipal() instanceof StaffPrincipal staff
+                && "WAITER".equals(staff.role())) {
+            return orderService.updateStatus(id, request, staff.locationId(), true);
+        }
+        throw new OrderException(HttpStatus.FORBIDDEN, "Only a waiter may confirm delivery");
+    }
+
+    private boolean hasRole(Authentication authentication, String role) {
+        return authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> ("ROLE_" + role).equals(authority.getAuthority()));
     }
 }

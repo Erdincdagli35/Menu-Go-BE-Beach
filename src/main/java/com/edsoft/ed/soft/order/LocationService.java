@@ -26,6 +26,12 @@ public class LocationService {
     }
 
     @Transactional(readOnly = true)
+    public List<OrderDtos.LocationResponse> listActive() {
+        return locations.findAll().stream().filter(VenueLocation::isActive)
+                .map(l -> new OrderDtos.LocationResponse(l.getId(), l.getDisplayName(), l.getLocationType())).toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<OrderDtos.LocationResponse> list() {
         return locations.findAll().stream().map(l -> new OrderDtos.LocationResponse(l.getId(), l.getDisplayName(), l.getLocationType())).toList();
     }

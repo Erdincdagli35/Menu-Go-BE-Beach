@@ -12,6 +12,9 @@ public class LocationController {
     @GetMapping("/api/public/locations/resolve")
     public OrderDtos.LocationResponse resolve(@RequestParam String token) { return service.resolve(token); }
 
+    @GetMapping("/api/public/locations")
+    public List<OrderDtos.LocationResponse> listActive() { return service.listActive(); }
+
     @GetMapping("/api/admin/locations")
     public List<OrderDtos.LocationResponse> list() { return service.list(); }
 
