@@ -48,7 +48,7 @@ public class BeachMenuItems {
     private String imageUrl;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "preparation_station", nullable = false, length = 16)
+    @Column(name = "preparation_station", length = 16)
     private PreparationStation preparationStation;
 
     @PrePersist
