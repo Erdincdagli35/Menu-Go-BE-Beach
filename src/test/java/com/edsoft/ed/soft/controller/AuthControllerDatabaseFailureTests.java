@@ -56,7 +56,7 @@ class AuthControllerDatabaseFailureTests {
         org.mockito.Mockito.doThrow(new DataAccessResourceFailureException("database unavailable"))
                 .when(loginAttempts).recordFailure("admin", "127.0.0.1");
 
-        AuthController controller = new AuthController(authenticationManager, contextRepository, loginAttempts);
+        AuthController controller = new AuthController(authenticationManager, contextRepository, loginAttempts, mock(StaffAuthService.class));
         HttpServletRequest request = new MockHttpServletRequest();
         HttpServletResponse response = new MockHttpServletResponse();
 
