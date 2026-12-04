@@ -1,6 +1,8 @@
 package com.edsoft.ed.soft.order;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -22,6 +24,7 @@ public class OrderPreparationTask {
     private CustomerOrder order;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false, length = 16)
     private PreparationStation station;
 
