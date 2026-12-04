@@ -1,6 +1,8 @@
 package com.edsoft.ed.soft.order;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -37,6 +39,7 @@ public class CustomerOrderItem {
     private BigDecimal lineTotal;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "preparation_station", nullable = false, length = 16)
     private PreparationStation preparationStation;
 }
