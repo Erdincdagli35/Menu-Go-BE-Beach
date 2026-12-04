@@ -10,6 +10,8 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.HexFormat;
 
 /**
@@ -35,7 +37,7 @@ public class AdminLoginAttemptService {
 
     @Transactional(readOnly = true)
     public boolean isBlocked(String username, String remoteAddress) {
-        Instant since = Instant.now().minus(window);
+        OffsetDateTime since = OffsetDateTime.ofInstant(Instant.now().minus(window), ZoneOffset.UTC);
         String userHash = hash(normalize(username));
         String ipHash = hash(remoteAddress == null ? "unknown" : remoteAddress);
         Integer userFailures = jdbc.queryForObject(
@@ -50,7 +52,7 @@ public class AdminLoginAttemptService {
 
     @Transactional
     public void recordFailure(String username, String remoteAddress) {
-        Instant now = Instant.now();
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         jdbc.update("DELETE FROM admin_login_attempts WHERE attempted_at < ?",
                 now.minus(window.multipliedBy(2)));
         jdbc.update("INSERT INTO admin_login_attempts (username_hash, ip_hash, attempted_at) VALUES (?, ?, ?)",
