@@ -41,6 +41,8 @@ class FreshDatabaseMigrationTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
     @Autowired MenuRepository menuRepository;
+    @Autowired LocationService locationService;
+    @Autowired CustomerSessionService customerSessionService;
 
     @Test
     void emptyDatabaseRunsAllMigrationsWithoutBaseline() {
@@ -59,7 +61,7 @@ class FreshDatabaseMigrationTests {
 
 
     @Test
-    void tableCodeIsNullableAndAnonymousOrderWorks() throws Exception {
+    void tableCodeIsNullableAndQrSessionOrderWorks() throws Exception {
         assertTrue(SchemaAssertions.tableCodeNullable(jdbc));
         BeachMenuItems p = new BeachMenuItems();
         p.setBeachCategory(BeachCategory.HotDrinks);
@@ -70,7 +72,9 @@ class FreshDatabaseMigrationTests {
         p.setTranslations(new ArrayList<>(List.of(t)));
         Long id = menuRepository.save(p).getId();
 
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        OrderDtos.LocationCreatedResponse location = locationService.create("FRESH-DB-TEST", "UMBRELLA");
+        String session = customerSessionService.create(location.qrToken()).sessionToken();
+        mvc.perform(post("/api/orders").header("X-Customer-Session", session).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"items\":[{\"productId\":" + id + ",\"quantity\":2}]}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.tableCode").doesNotExist())
