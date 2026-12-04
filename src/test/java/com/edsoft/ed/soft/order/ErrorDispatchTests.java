@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * Flyway disabled and the legacy NOT NULL schema in place = the deployed failure. A database error must reach
- * the client as 500; it must not be rewritten into an anonymous-looking 403 by the security chain's /error
+ * the client as 500 after a valid QR session passes authorization; it must not be rewritten into an anonymous-looking 403 by the security chain's /error
  * dispatch (the symptom that was reported as "session not authorized").
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class ErrorDispatchTests extends LegacySchemaTestSupport {
     @Test
     void databaseFailureIsReportedAs500NotMaskedAs403() throws Exception {
-        HttpResponse<String> r = anonymousPost(product());
+        HttpResponse<String> r = authenticatedPost(product());
         assertEquals(500, r.statusCode(), "403 means /error is denied for anonymous; body=" + r.body());
     }
 }
