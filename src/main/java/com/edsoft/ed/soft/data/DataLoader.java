@@ -109,6 +109,10 @@ public class DataLoader {
                     .findFirst()
                     .orElse(null);
 
+            if (item.getUnitLabel() == null || item.getUnitLabel().isBlank()) {
+                item.setUnitLabel(unitFor(turkishName));
+            }
+
             String defaultImageUrl = PRODUCT_IMAGES.get(turkishName);
             if (defaultImageUrl == null) {
                 return;
