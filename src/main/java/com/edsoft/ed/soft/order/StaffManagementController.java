@@ -2,6 +2,7 @@ package com.edsoft.ed.soft.order;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.Authentication;
 
 import java.util.List;
 
@@ -15,14 +16,17 @@ public class StaffManagementController {
     }
 
     @GetMapping
-    public List<StaffManagementDtos.StaffResponse> list(@RequestParam Long locationId) {
+    public List<StaffManagementDtos.StaffResponse> list(@RequestParam Long locationId, Authentication authentication) {
+        if (isManager(authentication)) return service.listForManager(locationId, (StaffPrincipal) authentication.getPrincipal());
         return service.list(locationId);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public StaffManagementDtos.StaffResponse create(
-            @RequestBody(required = false) StaffManagementDtos.CreateStaffRequest request) {
+            @RequestBody(required = false) StaffManagementDtos.CreateStaffRequest request,
+            Authentication authentication) {
+        if (isManager(authentication)) return service.createForManager(request, (StaffPrincipal) authentication.getPrincipal());
         return service.create(request);
     }
 
@@ -36,8 +40,16 @@ public class StaffManagementController {
     @PutMapping("/{staffId}/locations/{locationId}/role")
     public StaffManagementDtos.StaffResponse assignRole(
             @PathVariable Long staffId, @PathVariable Long locationId,
-            @RequestBody(required = false) StaffManagementDtos.UpdateStaffRoleRequest request) {
+            @RequestBody(required = false) StaffManagementDtos.UpdateStaffRoleRequest request,
+            Authentication authentication) {
+        if (isManager(authentication)) return service.assignRoleForManager(staffId, locationId, request,
+                (StaffPrincipal) authentication.getPrincipal());
         return service.assignRole(staffId, locationId, request);
+    }
+
+    private boolean isManager(Authentication authentication) {
+        return authentication != null && authentication.getPrincipal() instanceof StaffPrincipal staff
+                && "MANAGER".equals(staff.role());
     }
 
     @DeleteMapping("/{staffId}")
