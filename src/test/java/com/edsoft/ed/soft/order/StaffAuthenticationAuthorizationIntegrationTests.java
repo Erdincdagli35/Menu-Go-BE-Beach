@@ -90,6 +90,19 @@ class StaffAuthenticationAuthorizationIntegrationTests {
     }
 
     @Test
+    void everyStaffRoleCanReadItsServerScopedNotificationInbox() throws Exception {
+        for (String role : new String[]{"MANAGER", "WAITER", "KITCHEN", "BAR"}) {
+            String username = "notification." + role.toLowerCase();
+            createStaff(username, role);
+            StaffSession session = loginStaff(username);
+            mvc.perform(get("/api/admin/notifications").session(session.session()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content").isArray())
+                    .andExpect(jsonPath("$.unreadCount").value(0));
+        }
+    }
+
+    @Test
     void inactiveStaffCannotCreateAnAuthenticatedSession() throws Exception {
         long staffId = createStaff("inactive.user", "BAR");
         jdbc.update("UPDATE staff_users SET active = FALSE WHERE id = ?", staffId);
