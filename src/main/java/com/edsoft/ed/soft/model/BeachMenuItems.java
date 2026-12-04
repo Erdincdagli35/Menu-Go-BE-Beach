@@ -1,6 +1,7 @@
 package com.edsoft.ed.soft.model;
 
 import jakarta.persistence.*;
+import com.edsoft.ed.soft.order.PreparationStation;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -45,6 +46,10 @@ public class BeachMenuItems {
 
     @Column(name = "image_url", length = 2048)
     private String imageUrl;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "preparation_station", nullable = false, length = 16)
+    private PreparationStation preparationStation;
 
     public Long getId() { return Id; }
     public void setId(Long id) { Id = id; }
