@@ -3,6 +3,7 @@ package com.edsoft.ed.soft.service;
 import com.edsoft.ed.soft.data.BeachMenu;
 import com.edsoft.ed.soft.model.BeachMenuItems;
 import com.edsoft.ed.soft.model.MenuItemTranslation;
+import com.edsoft.ed.soft.order.PreparationStation;
 import com.edsoft.ed.soft.repository.MenuRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -38,7 +39,8 @@ public class BeachMenuService {
                     translation != null ? translation.getDescription() : "",
                     item.getPrice(),
                     item.getBeachCategory(),
-                    item.getImageUrl()
+                    item.getImageUrl(),
+                    item.getPreparationStation() == null ? PreparationStation.defaultFor(item.getBeachCategory()) : item.getPreparationStation()
             );
         }).toList();
     }
@@ -49,6 +51,9 @@ public class BeachMenuService {
 
     public BeachMenuItems save(BeachMenuItems menuItem) {
         validateImageUrl(menuItem.getImageUrl());
+        if (menuItem.getPreparationStation() == null) {
+            menuItem.setPreparationStation(PreparationStation.defaultFor(menuItem.getBeachCategory()));
+        }
         if (menuItem.getTranslations() != null) {
             menuItem.getTranslations().forEach(t -> t.setMenuItem(menuItem));
         }
@@ -65,6 +70,8 @@ public class BeachMenuService {
         BeachMenuItems existing = getById(id);
         existing.setPrice(updatedItem.getPrice());
         existing.setBeachCategory(updatedItem.getBeachCategory());
+        existing.setPreparationStation(updatedItem.getPreparationStation() == null
+                ? PreparationStation.defaultFor(updatedItem.getBeachCategory()) : updatedItem.getPreparationStation());
         if (updatedItem.getImageUrl() != null) {
             existing.setImageUrl(updatedItem.getImageUrl());
         }
