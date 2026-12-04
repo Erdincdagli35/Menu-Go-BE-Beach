@@ -1,6 +1,8 @@
 package com.edsoft.ed.soft.model;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import com.edsoft.ed.soft.order.PreparationStation;
 import lombok.Data;
 
@@ -48,6 +50,7 @@ public class BeachMenuItems {
     private String imageUrl;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(name = "preparation_station", length = 16)
     private PreparationStation preparationStation;
 
