@@ -13,7 +13,7 @@ import java.util.Map;
 
 @RestControllerAdvice(assignableTypes = {
         OrderController.class, CustomerSessionController.class, LocationController.class,
-        StaffManagementController.class
+        StaffManagementController.class, OrderPreparationController.class
 })
 public class OrderExceptionHandler {
 
