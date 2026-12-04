@@ -30,15 +30,17 @@ public class OrderService {
     private final CustomerSessionService customerSessions;
     private final OrderTrackingTokenRepository trackingTokens;
     private final OrderPreparationTaskRepository preparationTasks;
+    private final OrderNotificationService notifications;
 
     public OrderService(OrderRepository orderRepository, MenuRepository menuRepository,
                         CustomerSessionService customerSessions, OrderTrackingTokenRepository trackingTokens,
-                        OrderPreparationTaskRepository preparationTasks) {
+                        OrderPreparationTaskRepository preparationTasks, OrderNotificationService notifications) {
         this.orderRepository = orderRepository;
         this.menuRepository = menuRepository;
         this.customerSessions = customerSessions;
         this.trackingTokens = trackingTokens;
         this.preparationTasks = preparationTasks;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -149,6 +151,7 @@ public class OrderService {
                     return task;
                 }).toList();
         preparationTasks.saveAll(tasks);
+        notifications.recordOrderAccepted(saved, tasks);
         String rawTrackingToken = OrderTokenSupport.newToken();
         OrderTrackingToken tracking = new OrderTrackingToken();
         tracking.setOrder(saved);
@@ -216,6 +219,7 @@ public class OrderService {
         }
         order.setStatus(next);
         order.setUpdatedAt(Instant.now());
+        notifications.recordOrderStatusChange(order, next);
         return OrderDtos.OrderResponse.from(order);
     }
 
@@ -266,6 +270,7 @@ public class OrderService {
             order.setStatus(OrderStatus.NEW);
         }
         order.setUpdatedAt(now);
+        notifications.recordPreparationStatusChange(order, station, next);
         return OrderDtos.PreparationTaskResponse.from(task);
     }
 
