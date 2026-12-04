@@ -2,11 +2,13 @@ package com.edsoft.ed.soft.order;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -41,36 +43,116 @@ public class OrderNotificationService {
     }
 
     @Transactional(readOnly = true)
-    public List<NotificationDtos.NotificationResponse> list(int requestedLimit, boolean unreadOnly) {
+    public List<NotificationDtos.NotificationResponse> list(int requestedLimit, boolean unreadOnly,
+                                                             Authentication authentication) {
         if (requestedLimit < 1 || requestedLimit > 100) {
             throw new OrderException(HttpStatus.BAD_REQUEST, "limit must be between 1 and 100");
         }
-        String sql = """
-                SELECT id, event_type, order_id, location_id, preparation_station, status,
-                       summary, created_at, read_at
-                FROM order_notifications
-                """ + (unreadOnly ? " WHERE read_at IS NULL " : "")
-                + " ORDER BY created_at DESC, id DESC LIMIT ?";
-        return jdbc.query(sql, (rs, row) -> new NotificationDtos.NotificationResponse(
+        AccessScope scope = scope(authentication);
+        StringBuilder sql = new StringBuilder("""
+                SELECT n.id, n.event_type, n.order_id, n.location_id, n.preparation_station, n.status,
+                       n.summary, n.created_at, r.read_at
+                FROM order_notifications n
+                LEFT JOIN order_notification_reads r
+                  ON r.notification_id = n.id AND r.principal_key = ?
+                WHERE 1 = 1
+                """);
+        List<Object> args = new ArrayList<>();
+        args.add(scope.principalKey());
+        appendScope(sql, args, scope);
+        if (unreadOnly) sql.append(" AND r.read_at IS NULL ");
+        sql.append(" ORDER BY n.created_at DESC, n.id DESC LIMIT ?");
+        args.add(requestedLimit);
+        return jdbc.query(sql.toString(), (rs, row) -> new NotificationDtos.NotificationResponse(
                 rs.getLong("id"), rs.getString("event_type"), rs.getLong("order_id"),
                 (Long) rs.getObject("location_id"), rs.getString("preparation_station"),
                 rs.getString("status"), rs.getString("summary"),
                 rs.getTimestamp("created_at").toInstant(),
                 rs.getTimestamp("read_at") == null ? null : rs.getTimestamp("read_at").toInstant()
-        ), requestedLimit);
+        ), args.toArray());
     }
 
     @Transactional
-    public void markRead(Long id) {
-        int updated = jdbc.update("UPDATE order_notifications SET read_at = COALESCE(read_at, ?) WHERE id = ?",
-                Timestamp.from(Instant.now()), id);
-        if (updated == 0) throw new OrderException(HttpStatus.NOT_FOUND, "Notification not found");
+    public void markRead(Long id, Authentication authentication) {
+        AccessScope scope = scope(authentication);
+        StringBuilder visible = new StringBuilder("SELECT COUNT(*) FROM order_notifications n WHERE n.id = ?");
+        List<Object> visibleArgs = new ArrayList<>();
+        visibleArgs.add(id);
+        appendScope(visible, visibleArgs, scope);
+        Integer count = jdbc.queryForObject(visible.toString(), Integer.class, visibleArgs.toArray());
+        if (count == null || count == 0) {
+            // Do not disclose whether a notification exists outside this user's scope.
+            throw new OrderException(HttpStatus.NOT_FOUND, "Notification not found");
+        }
+        Timestamp now = Timestamp.from(Instant.now());
+        int updated = jdbc.update("""
+                UPDATE order_notification_reads SET read_at = COALESCE(read_at, ?)
+                WHERE notification_id = ? AND principal_key = ?
+                """, now, id, scope.principalKey());
+        if (updated == 0) {
+            jdbc.update("""
+                    INSERT INTO order_notification_reads (notification_id, principal_key, read_at)
+                    VALUES (?, ?, ?)
+                    """, id, scope.principalKey(), now);
+        }
     }
 
     @Transactional(readOnly = true)
-    public long unreadCount() {
-        Long count = jdbc.queryForObject("SELECT COUNT(*) FROM order_notifications WHERE read_at IS NULL", Long.class);
+    public long unreadCount(Authentication authentication) {
+        AccessScope scope = scope(authentication);
+        StringBuilder sql = new StringBuilder("""
+                SELECT COUNT(*) FROM order_notifications n
+                LEFT JOIN order_notification_reads r
+                  ON r.notification_id = n.id AND r.principal_key = ?
+                WHERE r.read_at IS NULL
+                """);
+        List<Object> args = new ArrayList<>();
+        args.add(scope.principalKey());
+        appendScope(sql, args, scope);
+        Long count = jdbc.queryForObject(sql.toString(), Long.class, args.toArray());
         return count == null ? 0 : count;
+    }
+
+    private AccessScope scope(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new OrderException(HttpStatus.UNAUTHORIZED, "Authentication required");
+        }
+        Object principal = authentication.getPrincipal();
+        if (principal instanceof StaffPrincipal staff) {
+            String role = staff.role();
+            if (staff.locationId() == null || staff.staffId() == null) {
+                throw new OrderException(HttpStatus.FORBIDDEN, "Staff notification scope is incomplete");
+            }
+            if (!List.of("MANAGER", "WAITER", "KITCHEN", "BAR").contains(role)) {
+                throw new OrderException(HttpStatus.FORBIDDEN, "Unsupported staff role");
+            }
+            return new AccessScope("STAFF:" + staff.staffId(), role, staff.locationId());
+        }
+        boolean admin = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+        if (!admin) throw new OrderException(HttpStatus.FORBIDDEN, "Notification access denied");
+        return new AccessScope("ADMIN:" + authentication.getName(), "ADMIN", null);
+    }
+
+    private void appendScope(StringBuilder sql, List<Object> args, AccessScope scope) {
+        switch (scope.role()) {
+            case "ADMIN" -> { }
+            case "MANAGER" -> {
+                sql.append(" AND n.location_id = ? ");
+                args.add(scope.locationId());
+            }
+            case "BAR", "KITCHEN" -> {
+                sql.append(" AND n.location_id = ? AND n.preparation_station = ? ");
+                args.add(scope.locationId());
+                args.add(scope.role());
+            }
+            case "WAITER" -> {
+                sql.append(" AND n.location_id = ? AND ((n.event_type IN ('ORDER_STATUS_CHANGED', 'ORDER_CANCELLED') ")
+                        .append("AND n.status IN ('READY', 'CANCELLED'))) ");
+                args.add(scope.locationId());
+            }
+            default -> throw new OrderException(HttpStatus.FORBIDDEN, "Notification access denied");
+        }
     }
 
     private void insert(String eventType, Long orderId, Long locationId, String station,
@@ -96,4 +178,6 @@ public class OrderNotificationService {
             default -> status;
         };
     }
+
+    private record AccessScope(String principalKey, String role, Long locationId) {}
 }
