@@ -21,6 +21,11 @@ public record StaffPrincipal(
         return List.of(new SimpleGrantedAuthority("ROLE_" + role));
     }
 
+    @Override
+    public String getUsername() {
+        return username;
+    }
+
     /** Credentials are checked before this principal is placed in the session. */
     @Override
     public String getPassword() {
