@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.username=sa",
         "spring.datasource.password=",
         "spring.jpa.hibernate.ddl-auto=update",
-        "app.orders.require-customer-session=false", // legacy anonymous mode; session binding: OrderSessionBindingTests
+        "app.orders.require-customer-session=false", // legacy bypass setting must not disable verified QR session binding
         "app.security.admin.username=admin",
         "app.security.admin.password=StrongTestPassword123!",
         "app.cors.allowed-origins=http://localhost:4200",
@@ -43,6 +43,8 @@ class OrderApiIntegrationTests {
     @Autowired MenuRepository menuRepository;
     @Autowired OrderRepository orderRepository;
     @Autowired LocationService locationService;
+    @Autowired CustomerSessionService customerSessionService;
+    String customerSessionToken;
 
     @Autowired org.springframework.transaction.support.TransactionTemplate tx;
     Long coffeeId;
@@ -55,6 +57,8 @@ class OrderApiIntegrationTests {
         coffeeId = product("Kahve", "Coffee", "12.50", false).getId();
         burgerId = product("Burger", "Burger", "100.00", false).getId();
         soldOutId = product("Bitti", "Sold out", "5.00", true).getId();
+        OrderDtos.LocationCreatedResponse testLocation = locationService.create("ORDER-API-TEST", "UMBRELLA");
+        customerSessionToken = customerSessionService.create(testLocation.qrToken()).sessionToken();
     }
 
     private BeachMenuItems product(String tr, String en, String price, boolean outOfStock) {
@@ -70,8 +74,12 @@ class OrderApiIntegrationTests {
         return menuRepository.save(p);
     }
 
+    private MockHttpServletRequestBuilder orderPost() {
+        return post("/api/orders").header("X-Customer-Session", customerSessionToken);
+    }
+
     private MvcResult place(String body) throws Exception {
-        return mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+        return mvc.perform(orderPost().contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
     }
 
     private String order(String table, String items) {
