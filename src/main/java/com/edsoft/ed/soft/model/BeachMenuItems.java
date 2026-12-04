@@ -51,6 +51,14 @@ public class BeachMenuItems {
     @Column(name = "preparation_station", nullable = false, length = 16)
     private PreparationStation preparationStation;
 
+    @PrePersist
+    @PreUpdate
+    private void applyPreparationStationDefault() {
+        if (preparationStation == null) {
+            preparationStation = PreparationStation.defaultFor(beachCategory);
+        }
+    }
+
     public Long getId() { return Id; }
     public void setId(Long id) { Id = id; }
     public BeachCategory getBeachCategory() { return beachCategory; }
