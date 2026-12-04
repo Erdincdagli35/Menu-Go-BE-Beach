@@ -59,7 +59,7 @@ abstract class LegacySchemaTestSupport {
                 .header("Origin", "https://terasotelmenugo-beach-test.up.railway.app")
                 .header("X-Customer-Session", session)
                 .POST(HttpRequest.BodyPublishers.ofString(
-                        "{\"items\":[{\"productId\":" + productId + ",\"quantity\":1]}]}"))
+                        "{\"items\":[{\"productId\":" + productId + ",\"quantity\":1}]}"))
                 .build();
         return client.send(req, HttpResponse.BodyHandlers.ofString());
     }
