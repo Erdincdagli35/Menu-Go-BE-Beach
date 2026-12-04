@@ -62,6 +62,8 @@ public class AdminLoginAttemptService {
         jdbc.update("DELETE FROM admin_login_attempts WHERE username_hash = ?", hash(normalize(username)));
     }
 
+    public long retryAfterSeconds() { return window.toSeconds(); }
+
     private static String normalize(String username) {
         return username == null ? "" : username.trim().toLowerCase(java.util.Locale.ROOT);
     }
