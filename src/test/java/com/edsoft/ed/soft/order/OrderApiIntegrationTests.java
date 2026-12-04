@@ -93,7 +93,7 @@ class OrderApiIntegrationTests {
         String body = "{\"tableCode\":\"T-12\",\"lang\":\"EN\",\"total\":0.01,\"totalAmount\":0.01,"
                 + "\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":2,\"price\":0.01,\"name\":\"hack\"},"
                 + "{\"productId\":" + burgerId + ",\"quantity\":1,\"unitPrice\":1}]}";
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(body))
+        mvc.perform(orderPost().contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("NEW"))
                 .andExpect(jsonPath("$.tableCode").value("T-12"))
@@ -128,7 +128,7 @@ class OrderApiIntegrationTests {
 
     @Test
     void duplicateProductLinesAreMerged() throws Exception {
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(orderPost().contentType(MediaType.APPLICATION_JSON)
                         .content(order("T1", "[{\"productId\":" + coffeeId + ",\"quantity\":2},{\"productId\":" + coffeeId + ",\"quantity\":3}]")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.items.length()").value(1))
@@ -146,7 +146,7 @@ class OrderApiIntegrationTests {
                 "{\"tableCode\":\"  \",\"items\":" + items + "}",
                 "{\"tableCode\":\"bad table!\",\"items\":" + items + "}");
         for (String b : bodies) {
-            mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(b))
+            mvc.perform(orderPost().contentType(MediaType.APPLICATION_JSON).content(b))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.status").value("NEW"));
         }
@@ -182,22 +182,22 @@ class OrderApiIntegrationTests {
                 "[]"
         );
         for (String body : bad400) {
-            mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON).content(body))
+            mvc.perform(orderPost().contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.messages").isArray());
         }
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON))
+        mvc.perform(orderPost().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());
         assertEquals(0, orderRepository.count());
     }
 
     @Test
     void unknownAndUnavailableProductsAreRejected() throws Exception {
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(orderPost().contentType(MediaType.APPLICATION_JSON)
                         .content(order("T1", "[{\"productId\":999999,\"quantity\":1}]")))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.messages[0]").value("Product 999999 does not exist"));
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(orderPost().contentType(MediaType.APPLICATION_JSON)
                         .content(order("T1", "[{\"productId\":" + coffeeId + ",\"quantity\":1},{\"productId\":" + soldOutId + ",\"quantity\":1}]")))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.messages[0]").value("Product " + soldOutId + " is not available"));
@@ -206,7 +206,7 @@ class OrderApiIntegrationTests {
 
     @Test
     void maximumQuantityIsAccepted() throws Exception {
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(orderPost().contentType(MediaType.APPLICATION_JSON)
                         .content(order("T1", "[{\"productId\":" + coffeeId + ",\"quantity\":20}]")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.totalAmount").value(250.00));
@@ -338,7 +338,7 @@ class OrderApiIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Headers", org.hamcrest.Matchers.containsString("x-order-tracking-token")));
         // actual POST from an origin outside the allow-list is rejected by CORS and persists nothing
-        mvc.perform(post("/api/orders").header("Origin", "https://attacker.example")
+        mvc.perform(orderPost().header("Origin", "https://attacker.example")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}"))
                 .andExpect(status().isForbidden());
@@ -350,7 +350,7 @@ class OrderApiIntegrationTests {
 
     @Test
     void nullRequestBodyReturnsStructuredBadRequest() throws Exception {
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON))
+        mvc.perform(orderPost().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.error").value("Bad Request"))
@@ -366,7 +366,7 @@ class OrderApiIntegrationTests {
                 "[{\"productId\":null,\"quantity\":1}]"
         );
         for (String items : invalidLines) {
-            mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+            mvc.perform(orderPost().contentType(MediaType.APPLICATION_JSON)
                             .content(order("T1", items)))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.messages").isArray());
@@ -378,14 +378,14 @@ class OrderApiIntegrationTests {
     void noteAndTableCodeLengthBoundariesAreNormalized() throws Exception {
         String note = "n".repeat(500);
         String tableCode = "T".repeat(40);
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(orderPost().contentType(MediaType.APPLICATION_JSON)
                         .content("{\"tableCode\":\"" + tableCode + "\",\"note\":\"" + note
                                 + "\",\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.tableCode").value("T".repeat(32)))
                 .andExpect(jsonPath("$.note").value(note));
 
-        mvc.perform(post("/api/orders").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(orderPost().contentType(MediaType.APPLICATION_JSON)
                         .content("{\"tableCode\":\"  \",\"note\":\"  \",\"items\":[{\"productId\":"
                                 + coffeeId + ",\"quantity\":1}]}"))
                 .andExpect(status().isCreated())
@@ -396,7 +396,7 @@ class OrderApiIntegrationTests {
 
     @Test
     void unsupportedContentTypeReturnsStructured415() throws Exception {
-        mvc.perform(post("/api/orders").contentType(MediaType.TEXT_PLAIN)
+        mvc.perform(orderPost().contentType(MediaType.TEXT_PLAIN)
                         .content("{\"items\":[{\"productId\":" + coffeeId + ",\"quantity\":1}]}"))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.status").value(415))
