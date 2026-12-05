@@ -36,7 +36,7 @@ public class OrderPreparationController {
     /** MANAGER and ADMIN can read both station queues globally. */
     private StaffPrincipal requireReadAccess(Authentication authentication, PreparationStation station) {
         if (hasRole(authentication, "ADMIN")) return null;
-        if (!(authentication.getPrincipal() instanceof StaffPrincipal staff)) {
+        if (authentication == null || !(authentication.getPrincipal() instanceof StaffPrincipal staff)) {
             throw new OrderException(HttpStatus.FORBIDDEN, "Staff role is required");
         }
         boolean allowed = "MANAGER".equals(staff.role()) || station.name().equals(staff.role());
@@ -44,10 +44,10 @@ public class OrderPreparationController {
         return staff;
     }
 
-    /** Only the matching station role may advance preparation tasks. */
+    /** The matching station role and MANAGER may advance preparation tasks. */
     private StaffPrincipal requireWriteAccess(Authentication authentication, PreparationStation station) {
         if (hasRole(authentication, "ADMIN")) return null;
-        if (!(authentication.getPrincipal() instanceof StaffPrincipal staff)
+        if (authentication == null || !(authentication.getPrincipal() instanceof StaffPrincipal staff)
                 || (!"MANAGER".equals(staff.role()) && !station.name().equals(staff.role()))) {
             throw new OrderException(HttpStatus.FORBIDDEN, "Only the matching station role or manager may update this task");
         }
