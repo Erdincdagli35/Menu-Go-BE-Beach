@@ -198,6 +198,9 @@ public class StaffManagementService {
             throw new OrderException(HttpStatus.FORBIDDEN, "Manager access required");
         }
         if (request.locationId() != null) throw badRequest("Staff are global; locationId must not be provided");
+        if (request.role() != null && "MANAGER".equalsIgnoreCase(request.role().trim())) {
+            throw new OrderException(HttpStatus.FORBIDDEN, "Only an administrator can create a manager account");
+        }
         return create(request);
     }
 
