@@ -32,5 +32,5 @@ CREATE TABLE IF NOT EXISTS waiter_assignment_state (
     CONSTRAINT ck_waiter_assignment_state_singleton CHECK (id = 1)
 );
 INSERT INTO waiter_assignment_state (id, last_staff_id)
-VALUES (1, NULL)
-ON CONFLICT (id) DO NOTHING;
+SELECT 1, NULL
+WHERE NOT EXISTS (SELECT 1 FROM waiter_assignment_state WHERE id = 1);
