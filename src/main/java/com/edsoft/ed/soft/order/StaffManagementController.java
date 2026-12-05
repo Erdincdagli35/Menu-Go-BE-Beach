@@ -17,14 +17,13 @@ public class StaffManagementController {
 
     @GetMapping("/unassigned")
     public List<StaffManagementDtos.StaffResponse> listUnassigned(Authentication authentication) {
-        if (isManager(authentication)) return service.listUnassigned();
-        return service.listUnassigned();
+        return list(authentication);
     }
 
     @GetMapping
-    public List<StaffManagementDtos.StaffResponse> list(@RequestParam Long locationId, Authentication authentication) {
-        if (isManager(authentication)) return service.listForManager(locationId, (StaffPrincipal) authentication.getPrincipal());
-        return service.list(locationId);
+    public List<StaffManagementDtos.StaffResponse> list(Authentication authentication) {
+        if (isManager(authentication)) return service.listForManager(null, (StaffPrincipal) authentication.getPrincipal());
+        return service.listAll();
     }
 
     @PostMapping
@@ -43,14 +42,23 @@ public class StaffManagementController {
         return service.update(staffId, request);
     }
 
+    @PutMapping("/{staffId}/role")
+    public StaffManagementDtos.StaffResponse updateRole(
+            @PathVariable Long staffId,
+            @RequestBody(required = false) StaffManagementDtos.UpdateStaffRoleRequest request,
+            Authentication authentication) {
+        if (isManager(authentication) && request != null
+                && "MANAGER".equalsIgnoreCase(request.role())) {
+            throw new OrderException(HttpStatus.FORBIDDEN, "Managers cannot assign the MANAGER role");
+        }
+        return service.updateRole(staffId, request);
+    }
+
     @PutMapping("/{staffId}/locations/{locationId}/role")
     public StaffManagementDtos.StaffResponse assignRole(
             @PathVariable Long staffId, @PathVariable Long locationId,
-            @RequestBody(required = false) StaffManagementDtos.UpdateStaffRoleRequest request,
-            Authentication authentication) {
-        if (isManager(authentication)) return service.assignRoleForManager(staffId, locationId, request,
-                (StaffPrincipal) authentication.getPrincipal());
-        return service.assignRole(staffId, locationId, request);
+            @RequestBody(required = false) StaffManagementDtos.UpdateStaffRoleRequest request) {
+        throw new OrderException(HttpStatus.GONE, "Location-based staff assignments are no longer supported");
     }
 
     private boolean isManager(Authentication authentication) {
