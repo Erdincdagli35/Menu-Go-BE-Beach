@@ -1,6 +1,5 @@
 package com.edsoft.ed.soft.order;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -22,9 +21,8 @@ public class StaffAuthService {
     }
 
     @Transactional(readOnly = true)
-    public StaffPrincipal authenticate(String rawUsername, String password, Long locationId) {
-        if (rawUsername == null || rawUsername.isBlank() || password == null || password.isEmpty()
-                || locationId == null || locationId <= 0) {
+    public StaffPrincipal authenticate(String rawUsername, String password) {
+        if (rawUsername == null || rawUsername.isBlank() || password == null || password.isEmpty()) {
             throw new BadCredentialsException("Invalid staff credentials");
         }
 
@@ -35,12 +33,15 @@ public class StaffAuthService {
                 FROM staff_users u
                 JOIN staff_user_location_roles r ON r.staff_user_id = u.id
                 JOIN venue_locations l ON l.id = r.location_id
-                WHERE u.username = ? AND r.location_id = ?
+                WHERE u.username = ?
                   AND u.active = TRUE AND l.active = TRUE
-                """, username, locationId);
+                ORDER BY r.created_at, r.id
+                """, username);
 
+        // Staff sessions are bound to one server-assigned active location.
+        // Never trust a location supplied by the login client.
         if (rows.size() != 1) {
-            throw new BadCredentialsException("Invalid staff credentials");
+            throw new BadCredentialsException("Invalid staff credentials or ambiguous location assignment");
         }
         Map<String, Object> row = rows.get(0);
         String passwordHash = (String) row.get("password_hash");
