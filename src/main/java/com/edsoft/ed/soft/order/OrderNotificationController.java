@@ -1,6 +1,7 @@
 package com.edsoft.ed.soft.order;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -15,14 +16,16 @@ public class OrderNotificationController {
     @GetMapping
     public NotificationDtos.NotificationInboxResponse list(
             @RequestParam(defaultValue = "30") int limit,
-            @RequestParam(defaultValue = "false") boolean unreadOnly) {
+            @RequestParam(defaultValue = "false") boolean unreadOnly,
+            Authentication authentication) {
         return new NotificationDtos.NotificationInboxResponse(
-                notifications.list(limit, unreadOnly), notifications.unreadCount());
+                notifications.list(limit, unreadOnly, authentication),
+                notifications.unreadCount(authentication));
     }
 
     @PostMapping("/{id}/read")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void markRead(@PathVariable Long id) {
-        notifications.markRead(id);
+    public void markRead(@PathVariable Long id, Authentication authentication) {
+        notifications.markRead(id, authentication);
     }
 }
