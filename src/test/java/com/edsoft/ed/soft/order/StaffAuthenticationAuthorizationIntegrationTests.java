@@ -100,7 +100,7 @@ class StaffAuthenticationAuthorizationIntegrationTests {
         mvc.perform(get("/api/auth/me").session(session.session()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("KITCHEN"))
-                .andExpect(jsonPath("$.locationId").doesNotExist());
+                .andExpect(jsonPath("$.locationId").value(other.id()));
 
         mvc.perform(get("/api/orders/preparation").session(session.session()).param("station", "KITCHEN"))
                 .andExpect(status().isOk());
