@@ -265,8 +265,8 @@ public class StaffManagementService {
     }
 
     private void validatePassword(String raw) {
-        if (raw == null || raw.length() < 12 || raw.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw badRequest("password must be at least 12 characters and at most 72 UTF-8 bytes");
+        if (raw == null || raw.length() < 6 || raw.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw badRequest("password must be at least 6 characters and at most 72 UTF-8 bytes");
         }
     }
 

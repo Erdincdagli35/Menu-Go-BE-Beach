@@ -82,6 +82,24 @@ class StaffManagementApiIntegrationTests {
         assertTrue(passwordEncoder.matches("AtLeast12Chars!", storedHash));
     }
 
+
+    @Test
+    void sixCharacterStaffPasswordIsAcceptedAndStillStoredAsHash() throws Exception {
+        MvcResult result = mvc.perform(admin(post("/api/admin/staff"))
+                        .content(json.writeValueAsString(Map.of(
+                                "username", "short.pass", "password", "bar123",
+                                "displayName", "Short Password Staff"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.password").doesNotExist())
+                .andExpect(jsonPath("$.passwordHash").doesNotExist())
+                .andReturn();
+        long staffId = json.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+        String storedHash = jdbc.queryForObject(
+                "SELECT password_hash FROM staff_users WHERE id = ?", String.class, staffId);
+        assertNotEquals("bar123", storedHash);
+        assertTrue(passwordEncoder.matches("bar123", storedHash));
+    }
+
     @Test
     void unassignedStaffCanBeListedAssignedLaterAndCannotLoginBeforeAssignment() throws Exception {
         MvcResult created = mvc.perform(admin(post("/api/admin/staff"))
@@ -124,7 +142,7 @@ class StaffManagementApiIntegrationTests {
     void invalidRolePasswordUsernameAndPartialLocationAssignmentAreRejected() throws Exception {
         mvc.perform(admin(post("/api/admin/staff")).content(createBody("invalid.role", "OWNER")))
                 .andExpect(status().isBadRequest());
-        mvc.perform(admin(post("/api/admin/staff")).content(createBody("short.pass", "BAR", "short")))
+        mvc.perform(admin(post("/api/admin/staff")).content(createBody("short.pass", "BAR", "12345")))
                 .andExpect(status().isBadRequest());
         mvc.perform(admin(post("/api/admin/staff")).content(createBody("x", "BAR")))
                 .andExpect(status().isBadRequest());
