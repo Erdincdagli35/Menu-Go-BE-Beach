@@ -117,7 +117,7 @@ public class AuthController {
             }
 
             StaffPrincipal staff = staffAuthService.authenticate(
-                    loginRequest.username(), loginRequest.password();
+                    loginRequest.username(), loginRequest.password());
             loginAttempts.clearUsernameFailures(throttleKey);
             request.getSession(true);
             request.changeSessionId();
