@@ -38,8 +38,11 @@ public class StaffManagementService {
         String username = normalizeUsername(request.username());
         String displayName = requiredDisplayName(request.displayName());
         validatePassword(request.password());
-        String role = normalizeRole(request.role());
-        VenueLocation location = activeLocation(request.locationId());
+        boolean hasLocation = request.locationId() != null;
+        boolean hasRole = request.role() != null && !request.role().isBlank();
+        if (hasLocation != hasRole) throw badRequest("locationId and role must be provided together");
+        String role = hasRole ? normalizeRole(request.role()) : null;
+        VenueLocation location = hasLocation ? activeLocation(request.locationId()) : null;
 
         if (jdbc.queryForObject("SELECT COUNT(*) FROM staff_users WHERE username = ?", Integer.class, username) > 0) {
             throw new OrderException(HttpStatus.CONFLICT, "Username is already in use");
@@ -67,9 +70,43 @@ public class StaffManagementService {
             throw new IllegalStateException("Staff identity insert did not return an id");
         }
         long staffId = key.longValue();
-        jdbc.update("INSERT INTO staff_user_location_roles (staff_user_id, location_id, role) VALUES (?, ?, ?)",
-                staffId, location.getId(), role);
-        return findForLocation(staffId, location.getId());
+        if (location != null) {
+            jdbc.update("INSERT INTO staff_user_location_roles (staff_user_id, location_id, role) VALUES (?, ?, ?)",
+                    staffId, location.getId(), role);
+            return findForLocation(staffId, location.getId());
+        }
+        return findUnassigned(staffId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<StaffManagementDtos.StaffResponse> listUnassigned() {
+        return jdbc.query("""
+                SELECT u.id, u.username, u.display_name, u.active,
+                       CAST(NULL AS BIGINT) AS location_id,
+                       CAST(NULL AS VARCHAR(80)) AS location_name,
+                       CAST(NULL AS VARCHAR(20)) AS role, u.created_at, u.updated_at
+                FROM staff_users u
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM staff_user_location_roles r WHERE r.staff_user_id = u.id
+                )
+                ORDER BY u.display_name, u.id
+                """, (rs, row) -> new StaffManagementDtos.StaffResponse(
+                rs.getLong("id"), rs.getString("username"), rs.getString("display_name"),
+                rs.getBoolean("active"), null, null, null,
+                rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant()));
+    }
+
+    private StaffManagementDtos.StaffResponse findUnassigned(Long staffId) {
+        return jdbc.queryForObject("""
+                SELECT u.id, u.username, u.display_name, u.active,
+                       CAST(NULL AS BIGINT) AS location_id,
+                       CAST(NULL AS VARCHAR(80)) AS location_name,
+                       CAST(NULL AS VARCHAR(20)) AS role, u.created_at, u.updated_at
+                FROM staff_users u WHERE u.id = ?
+                """, (rs, row) -> new StaffManagementDtos.StaffResponse(
+                rs.getLong("id"), rs.getString("username"), rs.getString("display_name"),
+                rs.getBoolean("active"), null, null, null,
+                rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant()), staffId);
     }
 
     @Transactional(readOnly = true)
@@ -150,7 +187,10 @@ public class StaffManagementService {
     public StaffManagementDtos.StaffResponse createForManager(
             StaffManagementDtos.CreateStaffRequest request, StaffPrincipal manager) {
         if (request == null) throw badRequest("Request body is required");
-        requireManagerLocation(request.locationId(), manager);
+        if (manager == null || !"MANAGER".equals(manager.role())) {
+            throw new OrderException(HttpStatus.FORBIDDEN, "Manager access required");
+        }
+        if (request.locationId() != null) requireManagerLocation(request.locationId(), manager);
         if (request.role() != null && "MANAGER".equalsIgnoreCase(request.role().trim())) {
             throw new OrderException(HttpStatus.FORBIDDEN, "Managers cannot create another manager account");
         }
@@ -165,10 +205,14 @@ public class StaffManagementService {
         if (request != null && request.role() != null && "MANAGER".equalsIgnoreCase(request.role().trim())) {
             throw new OrderException(HttpStatus.FORBIDDEN, "Managers cannot assign the MANAGER role");
         }
-        Integer assignmentCount = jdbc.queryForObject(
+        Integer anyAssignmentCount = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM staff_user_location_roles WHERE staff_user_id = ?",
+                Integer.class, staffId);
+        Integer locationAssignmentCount = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM staff_user_location_roles WHERE staff_user_id = ? AND location_id = ?",
                 Integer.class, staffId, locationId);
-        if (assignmentCount == null || assignmentCount == 0) {
+        if (anyAssignmentCount != null && anyAssignmentCount > 0
+                && (locationAssignmentCount == null || locationAssignmentCount == 0)) {
             throw new OrderException(HttpStatus.NOT_FOUND, "Staff assignment not found in your location");
         }
         return assignRole(staffId, locationId, request);
