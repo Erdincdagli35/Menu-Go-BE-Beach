@@ -183,13 +183,19 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public OrderDtos.PageResponse list(String status, int page, int size, Long locationId, boolean readyOnly) {
+        return list(status, page, size, locationId, readyOnly, null);
+    }
+
+    @Transactional(readOnly = true)
+    public OrderDtos.PageResponse list(String status, int page, int size, Long locationId, boolean readyOnly, Long waiterId) {
         if (page < 0 || size < 1 || size > 100) {
             throw new OrderException(HttpStatus.BAD_REQUEST, "page must be >= 0 and size between 1 and 100");
         }
         PageRequest pr = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
         Page<CustomerOrder> result;
         if (readyOnly) {
-            result = orderRepository.findByStatus(OrderStatus.READY, pr);
+            result = waiterId == null ? orderRepository.findByStatus(OrderStatus.READY, pr)
+                    : orderRepository.findByStatusAndWaiterId(OrderStatus.READY, waiterId, pr);
         } else {
             result = status == null || status.isBlank()
                     ? orderRepository.findAll(pr)
@@ -317,6 +323,7 @@ public class OrderService {
             order.setStatus(OrderStatus.CANCELLED);
         } else if (allTasks.stream().allMatch(t -> t.getStatus() == PreparationTaskStatus.READY)) {
             order.setStatus(OrderStatus.READY);
+            orderRepository.saveAndFlush(order);
             assignReadyOrders();
         } else if (allTasks.stream().anyMatch(t -> t.getStatus() == PreparationTaskStatus.PREPARING
                 || t.getStatus() == PreparationTaskStatus.READY)) {
@@ -341,7 +348,8 @@ public class OrderService {
                 Long.class);
         for (Long orderId : waitingOrders) {
             Long lastStaffId = jdbc.queryForObject(
-                    "SELECT last_staff_id FROM waiter_assignment_state WHERE id = 1", Long.class);
+                    "SELECT last_staff_id FROM waiter_assignment_state WHERE id = 1",
+                    (rs, row) -> (Long) rs.getObject(1));
             List<Long> available = jdbc.queryForList("""
                     SELECT u.id
                     FROM staff_users u
