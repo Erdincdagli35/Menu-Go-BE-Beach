@@ -260,12 +260,15 @@ public class OrderService {
         }
         order.setStatus(next);
         order.setUpdatedAt(Instant.now());
-        if (waiterOnly && next == OrderStatus.DELIVERED) {
+        if (next == OrderStatus.DELIVERED || next == OrderStatus.CANCELLED) {
             order.setWaiterId(null);
             jdbc.update("UPDATE customer_orders SET waiter_id = NULL WHERE id = ?", id);
         }
         notifications.recordOrderStatusChange(order, next);
-        if (next == OrderStatus.DELIVERED) assignReadyOrders();
+        if (next == OrderStatus.DELIVERED || next == OrderStatus.CANCELLED) {
+            orderRepository.saveAndFlush(order);
+            assignReadyOrders();
+        }
         return OrderDtos.OrderResponse.from(order);
     }
 
@@ -349,7 +352,7 @@ public class OrderService {
         for (Long orderId : waitingOrders) {
             Long lastStaffId = jdbc.queryForObject(
                     "SELECT last_staff_id FROM waiter_assignment_state WHERE id = 1",
-                    (rs, row) -> (Long) rs.getObject(1));
+                    (rs, row) -> { Object value = rs.getObject(1); return value == null ? null : ((Number) value).longValue(); });
             List<Long> available = jdbc.queryForList("""
                     SELECT u.id
                     FROM staff_users u
