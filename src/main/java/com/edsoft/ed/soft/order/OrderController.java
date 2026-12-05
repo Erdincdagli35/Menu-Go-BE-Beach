@@ -36,7 +36,7 @@ public class OrderController {
         return orderService.track(id, token);
     }
 
-    /** ADMIN sees all orders; MANAGER sees their location; WAITER sees READY orders at their location. */
+    /** MANAGER and ADMIN see all orders; WAITER sees READY orders across all locations. */
     @GetMapping
     public OrderDtos.PageResponse list(@RequestParam(required = false) String status,
                                        @RequestParam(defaultValue = "0") int page,
@@ -45,10 +45,10 @@ public class OrderController {
         if (hasRole(authentication, "ADMIN")) return orderService.list(status, page, size);
         if (authentication != null && authentication.getPrincipal() instanceof StaffPrincipal staff) {
             if ("MANAGER".equals(staff.role())) {
-                return orderService.list(status, page, size, staff.locationId(), false);
+                return orderService.list(status, page, size);
             }
             if ("WAITER".equals(staff.role())) {
-                return orderService.list(null, page, size, staff.locationId(), true);
+                return orderService.list(null, page, size, null, true);
             }
         }
         throw new OrderException(HttpStatus.FORBIDDEN, "This role cannot view operational orders");
@@ -62,7 +62,7 @@ public class OrderController {
         if (hasRole(authentication, "ADMIN")) return orderService.updateStatus(id, request);
         if (authentication != null && authentication.getPrincipal() instanceof StaffPrincipal staff
                 && "WAITER".equals(staff.role())) {
-            return orderService.updateStatus(id, request, staff.locationId(), true);
+            return orderService.updateStatus(id, request, null, true);
         }
         throw new OrderException(HttpStatus.FORBIDDEN, "Only a waiter may confirm delivery");
     }
