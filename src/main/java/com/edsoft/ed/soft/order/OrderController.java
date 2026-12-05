@@ -54,12 +54,12 @@ public class OrderController {
         throw new OrderException(HttpStatus.FORBIDDEN, "This role cannot view operational orders");
     }
 
-    /** Only ADMIN may manage all order states; WAITER may confirm delivery of a READY order in their location. */
+    /** MANAGER and ADMIN can manage all orders; WAITER may confirm delivery of READY orders globally. */
     @PutMapping("/{id}/status")
     public OrderDtos.OrderResponse updateStatus(@PathVariable Long id,
                                                 @RequestBody(required = false) OrderDtos.StatusUpdateRequest request,
                                                 Authentication authentication) {
-        if (hasRole(authentication, "ADMIN")) return orderService.updateStatus(id, request);
+        if (hasRole(authentication, "ADMIN")) return orderService.updateStatus(id, request);\n        if (authentication != null && authentication.getPrincipal() instanceof StaffPrincipal manager\n                && "MANAGER".equals(manager.role())) {\n            return orderService.updateStatus(id, request);\n        }
         if (authentication != null && authentication.getPrincipal() instanceof StaffPrincipal staff
                 && "WAITER".equals(staff.role())) {
             return orderService.updateStatus(id, request, null, true);
