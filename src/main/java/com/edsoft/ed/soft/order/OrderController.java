@@ -59,12 +59,16 @@ public class OrderController {
     public OrderDtos.OrderResponse updateStatus(@PathVariable Long id,
                                                 @RequestBody(required = false) OrderDtos.StatusUpdateRequest request,
                                                 Authentication authentication) {
-        if (hasRole(authentication, "ADMIN")) return orderService.updateStatus(id, request);\n        if (authentication != null && authentication.getPrincipal() instanceof StaffPrincipal manager\n                && "MANAGER".equals(manager.role())) {\n            return orderService.updateStatus(id, request);\n        }
+        if (hasRole(authentication, "ADMIN")) return orderService.updateStatus(id, request);
+        if (authentication != null && authentication.getPrincipal() instanceof StaffPrincipal manager
+                && "MANAGER".equals(manager.role())) {
+            return orderService.updateStatus(id, request);
+        }
         if (authentication != null && authentication.getPrincipal() instanceof StaffPrincipal staff
                 && "WAITER".equals(staff.role())) {
             return orderService.updateStatus(id, request, null, true);
         }
-        throw new OrderException(HttpStatus.FORBIDDEN, "Only a waiter may confirm delivery");
+        throw new OrderException(HttpStatus.FORBIDDEN, "This role cannot update the requested order state");
     }
 
     private boolean hasRole(Authentication authentication, String role) {
