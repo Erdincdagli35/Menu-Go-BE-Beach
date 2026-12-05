@@ -15,6 +15,14 @@ public class StaffManagementController {
         this.service = service;
     }
 
+    @GetMapping("/unassigned")
+    public List<StaffManagementDtos.StaffResponse> listUnassigned(Authentication authentication) {
+        if (isManager(authentication)) {
+            throw new OrderException(HttpStatus.FORBIDDEN, "Only administrators can view unassigned staff");
+        }
+        return service.listUnassigned();
+    }
+
     @GetMapping
     public List<StaffManagementDtos.StaffResponse> list(@RequestParam Long locationId, Authentication authentication) {
         if (isManager(authentication)) return service.listForManager(locationId, (StaffPrincipal) authentication.getPrincipal());
