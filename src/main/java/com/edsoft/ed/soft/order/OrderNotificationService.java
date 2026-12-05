@@ -1,6 +1,10 @@
 package com.edsoft.ed.soft.order;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -14,6 +18,9 @@ import java.util.List;
 @Service
 public class OrderNotificationService {
     private final JdbcTemplate jdbc;
+
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     public OrderNotificationService(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
@@ -155,6 +162,15 @@ public class OrderNotificationService {
                     (event_type, order_id, location_id, preparation_station, status, summary, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 """, eventType, orderId, locationId, station, status, summary, Timestamp.from(createdAt));
+        Runnable publish = () -> eventPublisher.publishEvent(new NotificationChangedEvent());
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() { publish.run(); }
+            });
+        } else {
+            publish.run();
+        }
     }
 
     private Long locationId(CustomerOrder order) {
