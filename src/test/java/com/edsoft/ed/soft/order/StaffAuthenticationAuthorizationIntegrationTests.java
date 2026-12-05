@@ -90,6 +90,23 @@ class StaffAuthenticationAuthorizationIntegrationTests {
     }
 
     @Test
+    void staffLoginDoesNotRequireLocationAndSameRoleAssignmentsAcrossLocationsResolveOneRole() throws Exception {
+        long staffId = createStaff("global.kitchen", "KITCHEN");
+        OrderDtos.LocationCreatedResponse other = locations.create("AUTH-OTHER-" + System.nanoTime(), "UMBRELLA");
+        jdbc.update("INSERT INTO staff_user_location_roles (staff_user_id, location_id, role) VALUES (?, ?, ?)",
+                staffId, other.id(), "KITCHEN");
+
+        StaffSession session = loginStaff("global.kitchen");
+        mvc.perform(get("/api/auth/me").session(session.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("KITCHEN"))
+                .andExpect(jsonPath("$.locationId").doesNotExist());
+
+        mvc.perform(get("/api/orders/preparation").session(session.session()).param("station", "KITCHEN"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void everyStaffRoleCanReadItsServerScopedNotificationInbox() throws Exception {
         for (String role : new String[]{"MANAGER", "WAITER", "KITCHEN", "BAR"}) {
             String username = "notification." + role.toLowerCase();
