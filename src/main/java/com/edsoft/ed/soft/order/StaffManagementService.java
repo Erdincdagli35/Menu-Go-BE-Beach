@@ -91,11 +91,11 @@ public class StaffManagementService {
                 SELECT u.id, u.username, u.display_name, u.active,
                        CAST(NULL AS BIGINT) AS location_id,
                        CAST(NULL AS VARCHAR(80)) AS location_name,
-                       CAST(NULL AS VARCHAR(20)) AS role, u.created_at, u.updated_at
+                       u.role AS role, u.created_at, u.updated_at
                 FROM staff_users u WHERE u.id = ?
                 """, (rs, row) -> new StaffManagementDtos.StaffResponse(
                 rs.getLong("id"), rs.getString("username"), rs.getString("display_name"),
-                rs.getBoolean("active"), null, null, null,
+                rs.getBoolean("active"), null, null, rs.getString("role"),
                 rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant()), staffId);
     }
 
@@ -166,7 +166,7 @@ public class StaffManagementService {
         if (changed == 0) throw notFound("Staff user not found");
     }
 
-    /** Manager operations are strictly constrained to the location bound to the authenticated session. */
+    /** Manager operations are global and are never scoped to a location. */
     @Transactional(readOnly = true)
     public List<StaffManagementDtos.StaffResponse> listForManager(Long ignoredLocationId, StaffPrincipal manager) {
         requireManager(manager);
@@ -188,7 +188,7 @@ public class StaffManagementService {
     public StaffManagementDtos.StaffResponse assignRoleForManager(
             Long staffId, Long locationId, StaffManagementDtos.UpdateStaffRoleRequest request,
             StaffPrincipal manager) {
-        requireManagerLocation(locationId, manager);
+        requireManager(manager);
         if (request != null && request.role() != null && "MANAGER".equalsIgnoreCase(request.role().trim())) {
             throw new OrderException(HttpStatus.FORBIDDEN, "Managers cannot assign the MANAGER role");
         }
@@ -202,7 +202,7 @@ public class StaffManagementService {
                 && (locationAssignmentCount == null || locationAssignmentCount == 0)) {
             throw new OrderException(HttpStatus.NOT_FOUND, "Staff assignment not found in your location");
         }
-        return assignRole(staffId, locationId, request);
+        throw new OrderException(HttpStatus.GONE, "Location-based staff assignments are no longer supported");
     }
 
     private void requireManager(StaffPrincipal manager) {
@@ -218,7 +218,15 @@ public class StaffManagementService {
         int changed = jdbc.update("UPDATE staff_users SET role = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
                 role, staffId);
         if (changed == 0) throw notFound("Staff user not found");
-        return findUnassigned(staffId);
+        return jdbc.queryForObject("""
+                SELECT u.id, u.username, u.display_name, u.active,
+                       CAST(NULL AS BIGINT) AS location_id, CAST(NULL AS VARCHAR(80)) AS location_name,
+                       u.role, u.created_at, u.updated_at
+                FROM staff_users u WHERE u.id = ?
+                """, (rs, row) -> new StaffManagementDtos.StaffResponse(
+                rs.getLong("id"), rs.getString("username"), rs.getString("display_name"),
+                rs.getBoolean("active"), null, null, rs.getString("role"),
+                rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant()), staffId);
     }
 
     private StaffManagementDtos.StaffResponse findForLocation(Long staffId, Long locationId) {
