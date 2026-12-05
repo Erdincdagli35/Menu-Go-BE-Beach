@@ -48,7 +48,7 @@ public class OrderController {
                 return orderService.list(status, page, size);
             }
             if ("WAITER".equals(staff.role())) {
-                return orderService.list(null, page, size, null, true);
+                return orderService.list(null, page, size, null, true, staff.staffId());
             }
         }
         throw new OrderException(HttpStatus.FORBIDDEN, "This role cannot view operational orders");
@@ -66,7 +66,7 @@ public class OrderController {
         }
         if (authentication != null && authentication.getPrincipal() instanceof StaffPrincipal staff
                 && "WAITER".equals(staff.role())) {
-            return orderService.updateStatus(id, request, null, true);
+            return orderService.updateStatus(id, request, null, true, staff.staffId());
         }
         throw new OrderException(HttpStatus.FORBIDDEN, "This role cannot update the requested order state");
     }

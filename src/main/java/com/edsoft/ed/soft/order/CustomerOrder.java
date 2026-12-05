@@ -39,6 +39,9 @@ public class CustomerOrder {
     @Column(length = 500)
     private String note;
 
+    @Column(name = "waiter_id")
+    private Long waiterId;
+
     @Column(name = "total_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal totalAmount;
 

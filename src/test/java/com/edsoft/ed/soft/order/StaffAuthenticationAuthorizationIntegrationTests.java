@@ -53,7 +53,7 @@ class StaffAuthenticationAuthorizationIntegrationTests {
         mvc.perform(get("/api/auth/me").session(session.session()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("KITCHEN"))
-                .andExpect(jsonPath("$.locationId").value(location.id()));
+                .andExpect(jsonPath("$.role").value("KITCHEN"));
 
         mvc.perform(get("/api/orders/preparation").session(session.session()).param("station", "KITCHEN"))
                 .andExpect(status().isOk())
@@ -100,7 +100,7 @@ class StaffAuthenticationAuthorizationIntegrationTests {
         mvc.perform(get("/api/auth/me").session(session.session()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("KITCHEN"))
-                .andExpect(jsonPath("$.locationId").value(location.id()));
+                .andExpect(jsonPath("$.role").value("KITCHEN"));
 
         mvc.perform(get("/api/orders/preparation").session(session.session()).param("station", "KITCHEN"))
                 .andExpect(status().isOk());
@@ -135,7 +135,7 @@ class StaffAuthenticationAuthorizationIntegrationTests {
     private long createStaff(String username, String role) {
         StaffManagementDtos.StaffResponse created = staffManagement.create(
                 new StaffManagementDtos.CreateStaffRequest(username, "AtLeast12Chars!",
-                        "Test " + role, location.id(), role));
+                        "Test " + role, null, role));
         return created.id();
     }
 

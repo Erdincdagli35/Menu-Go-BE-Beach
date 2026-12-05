@@ -47,13 +47,13 @@ public final class OrderDtos {
 
     public record PreparationQueueResponse(List<PreparationTaskResponse> content) {}
 
-    public record OrderResponse(Long id, String tableCode, String locationName, OrderStatus status, String note,
+    public record OrderResponse(Long id, String tableCode, String locationName, Long waiterId, OrderStatus status, String note,
                                 BigDecimal totalAmount, Instant createdAt, Instant updatedAt,
                                 List<ItemResponse> items, String trackingToken) {
         static OrderResponse from(CustomerOrder o) { return from(o, null); }
         static OrderResponse from(CustomerOrder o, String trackingToken) {
             return new OrderResponse(o.getId(), o.getTableCode(), o.getLocation() == null ? null : o.getLocation().getDisplayName(),
-                    o.getStatus(), o.getNote(), o.getTotalAmount(), o.getCreatedAt(), o.getUpdatedAt(),
+                    o.getWaiterId(), o.getStatus(), o.getNote(), o.getTotalAmount(), o.getCreatedAt(), o.getUpdatedAt(),
                     o.getItems().stream().map(i -> new ItemResponse(i.getId(), i.getProductId(),
                             i.getProductName(), i.getUnitLabel(), i.getUnitPrice(), i.getQuantity(), i.getLineTotal(), i.getPreparationStation())).toList(), trackingToken);
         }
