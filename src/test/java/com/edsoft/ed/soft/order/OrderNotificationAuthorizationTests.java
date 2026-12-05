@@ -29,7 +29,7 @@ class OrderNotificationAuthorizationTests {
     }
 
     @Test
-    void managerInboxIsLimitedToItsLocationAndReadStateUsesItsOwnPrincipal() {
+    void managerInboxIsGlobalAndReadStateUsesItsOwnPrincipal() {
         Authentication manager = staff(71L, 12L, "MANAGER");
         when(jdbc.query(anyString(), org.mockito.ArgumentMatchers.<RowMapper<NotificationDtos.NotificationResponse>>any(),
                 any(Object[].class))).thenReturn(List.of());
@@ -40,10 +40,10 @@ class OrderNotificationAuthorizationTests {
         ArgumentCaptor<Object[]> args = ArgumentCaptor.forClass(Object[].class);
         verify(jdbc).query(sql.capture(),
                 org.mockito.ArgumentMatchers.<RowMapper<NotificationDtos.NotificationResponse>>any(), args.capture());
-        assertTrue(sql.getValue().contains("n.location_id = ?"));
+        assertTrue(!sql.getValue().contains("n.location_id = ?"));
         assertTrue(!sql.getValue().contains("preparation_station = ?"));
         assertTrue(List.of(args.getValue()).contains("STAFF:71"));
-        assertTrue(List.of(args.getValue()).contains(12L));
+        assertTrue(!List.of(args.getValue()).contains(12L));
     }
 
     @Test
@@ -56,6 +56,7 @@ class OrderNotificationAuthorizationTests {
         verify(jdbc).query(barSql.capture(),
                 org.mockito.ArgumentMatchers.<RowMapper<NotificationDtos.NotificationResponse>>any(), any(Object[].class));
         assertTrue(barSql.getValue().contains("n.preparation_station = ?"));
+        assertTrue(!barSql.getValue().contains("n.location_id = ?"));
 
         clearInvocations(jdbc);
         service.list(30, false, staff(73L, 12L, "KITCHEN"));
@@ -63,10 +64,11 @@ class OrderNotificationAuthorizationTests {
         verify(jdbc).query(kitchenSql.capture(),
                 org.mockito.ArgumentMatchers.<RowMapper<NotificationDtos.NotificationResponse>>any(), any(Object[].class));
         assertTrue(kitchenSql.getValue().contains("n.preparation_station = ?"));
+        assertTrue(!kitchenSql.getValue().contains("n.location_id = ?"));
     }
 
     @Test
-    void waiterInboxContainsOnlyReadyOrCancelledOrderEventsInItsLocation() {
+    void waiterInboxContainsOnlyReadyOrCancelledOrderEventsAcrossLocations() {
         when(jdbc.query(anyString(), org.mockito.ArgumentMatchers.<RowMapper<NotificationDtos.NotificationResponse>>any(),
                 any(Object[].class))).thenReturn(List.of());
 
@@ -76,7 +78,7 @@ class OrderNotificationAuthorizationTests {
         verify(jdbc).query(sql.capture(),
                 org.mockito.ArgumentMatchers.<RowMapper<NotificationDtos.NotificationResponse>>any(), any(Object[].class));
         assertTrue(sql.getValue().contains("n.status IN ('READY', 'CANCELLED')"));
-        assertTrue(sql.getValue().contains("n.location_id = ?"));
+        assertTrue(!sql.getValue().contains("n.location_id = ?"));
     }
 
     @Test
