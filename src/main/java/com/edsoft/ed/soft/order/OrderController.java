@@ -66,7 +66,7 @@ public class OrderController {
         }
         if (authentication != null && authentication.getPrincipal() instanceof StaffPrincipal staff
                 && "WAITER".equals(staff.role())) {
-            return orderService.updateStatus(id, request, null, true);
+            return orderService.updateStatus(id, request, null, true, staff.staffId());
         }
         throw new OrderException(HttpStatus.FORBIDDEN, "This role cannot update the requested order state");
     }
