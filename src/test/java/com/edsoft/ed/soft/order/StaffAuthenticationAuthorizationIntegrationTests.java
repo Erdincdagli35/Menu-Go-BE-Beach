@@ -53,7 +53,7 @@ class StaffAuthenticationAuthorizationIntegrationTests {
         mvc.perform(get("/api/auth/me").session(session.session()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("KITCHEN"))
-                .andExpect(jsonPath("$.locationId").value(location.id()));
+                .andExpect(jsonPath("$.locationId").doesNotExist());
 
         mvc.perform(get("/api/orders/preparation").session(session.session()).param("station", "KITCHEN"))
                 .andExpect(status().isOk())
@@ -110,8 +110,7 @@ class StaffAuthenticationAuthorizationIntegrationTests {
         mvc.perform(post("/api/auth/staff/login").session(csrf.session())
                         .header("X-XSRF-TOKEN", csrf.csrfToken())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"inactive.user\",\"password\":\"AtLeast12Chars!\",\"locationId\":"
-                                + location.id() + "}"))
+                        .content("{\"username\":\"inactive.user\",\"password\":\"AtLeast12Chars!\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.authenticated").value(false));
     }
@@ -128,8 +127,7 @@ class StaffAuthenticationAuthorizationIntegrationTests {
         MvcResult result = mvc.perform(post("/api/auth/staff/login").session(csrf.session())
                         .header("X-XSRF-TOKEN", csrf.csrfToken())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"" + username + "\",\"password\":\"AtLeast12Chars!\",\"locationId\":"
-                                + location.id() + "}"))
+                        .content("{\"username\":\"" + username + "\",\"password\":\"AtLeast12Chars!\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.authenticated").value(true))
                 .andReturn();
