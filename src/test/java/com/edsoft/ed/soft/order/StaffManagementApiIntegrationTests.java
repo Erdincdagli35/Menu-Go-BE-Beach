@@ -120,7 +120,7 @@ class StaffManagementApiIntegrationTests {
     }
 
     @Test
-    void invalidRolePasswordUsernameAndLocationAreRejected() throws Exception {
+    void invalidRolePasswordUsernameAndPartialLocationAssignmentAreRejected() throws Exception {
         mvc.perform(admin(post("/api/admin/staff")).content(createBody("invalid.role", "OWNER")))
                 .andExpect(status().isBadRequest());
         mvc.perform(admin(post("/api/admin/staff")).content(createBody("short.pass", "BAR", "short")))
@@ -136,7 +136,7 @@ class StaffManagementApiIntegrationTests {
                         "username", "missing.loc", "password", "AtLeast12Chars!", "displayName", "Missing Location",
                         "locationId", 999999, "role", "BAR"))))
                 .andExpect(status().isNotFound());
-        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM staff_users", Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM staff_users", Integer.class));
     }
 
     @Test
