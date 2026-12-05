@@ -82,41 +82,6 @@ class StaffManagementApiIntegrationTests {
     }
 
     @Test
-    void unassignedStaffCanBeListedAssignedLaterAndCannotLoginBeforeAssignment() throws Exception {
-        MvcResult created = mvc.perform(admin(post("/api/admin/staff"))
-                        .content(json.writeValueAsString(Map.of(
-                                "username", "new.staff", "password", "AtLeast12Chars!",
-                                "displayName", "New Staff"))))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.locationId").doesNotExist())
-                .andExpect(jsonPath("$.role").doesNotExist())
-                .andReturn();
-        long staffId = json.readTree(created.getResponse().getContentAsString()).get("id").asLong();
-
-        mvc.perform(admin(get("/api/admin/staff/unassigned")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(staffId));
-
-        MvcResult csrfResult = mvc.perform(get("/api/auth/csrf")).andExpect(status().isOk()).andReturn();
-        String csrfToken = json.readTree(csrfResult.getResponse().getContentAsString()).get("token").asText();
-        MockHttpSession csrfSession = (MockHttpSession) csrfResult.getRequest().getSession(false);
-        mvc.perform(post("/api/auth/staff/login").session(csrfSession)
-                        .header("X-XSRF-TOKEN", csrfToken).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\\"username\\":\\"new.staff\\",\\"password\\":\\"AtLeast12Chars!\\",\\"locationId\\":" + location.id() + "}"))
-                .andExpect(status().isUnauthorized());
-
-        mvc.perform(admin(put("/api/admin/staff/" + staffId + "/locations/" + location.id() + "/role"))
-                        .content("{\\"role\\":\\"WAITER\\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.locationId").value(location.id()))
-                .andExpect(jsonPath("$.role").value("WAITER"));
-
-        mvc.perform(admin(get("/api/admin/staff/unassigned")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(0));
-    }
-
-    @Test
     void duplicateUsernameIsRejectedAfterNormalization() throws Exception {
         mvc.perform(admin(post("/api/admin/staff")).content(createBody("same.user", "WAITER")))
                 .andExpect(status().isCreated());
@@ -134,10 +99,8 @@ class StaffManagementApiIntegrationTests {
         mvc.perform(admin(post("/api/admin/staff")).content(createBody("x", "BAR")))
                 .andExpect(status().isBadRequest());
         mvc.perform(admin(post("/api/admin/staff")).content(json.writeValueAsString(Map.of(
-                        "username", "no.location", "password", "AtLeast12Chars!", "displayName", "No Location"))))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.locationId").doesNotExist())
-                .andExpect(jsonPath("$.role").doesNotExist());
+                        "username", "no.location", "password", "AtLeast12Chars!", "displayName", "No Location", "role", "BAR"))))
+                .andExpect(status().isBadRequest());
         mvc.perform(admin(post("/api/admin/staff")).content(json.writeValueAsString(Map.of(
                         "username", "missing.loc", "password", "AtLeast12Chars!", "displayName", "Missing Location",
                         "locationId", 999999, "role", "BAR"))))
