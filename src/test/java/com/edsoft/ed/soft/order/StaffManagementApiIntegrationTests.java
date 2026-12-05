@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -88,8 +89,8 @@ class StaffManagementApiIntegrationTests {
                                 "username", "new.staff", "password", "AtLeast12Chars!",
                                 "displayName", "New Staff"))))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.locationId").doesNotExist())
-                .andExpect(jsonPath("$.role").doesNotExist())
+                .andExpect(jsonPath("$.locationId").value(nullValue()))
+                .andExpect(jsonPath("$.role").value(nullValue()))
                 .andReturn();
         long staffId = json.readTree(created.getResponse().getContentAsString()).get("id").asLong();
         mvc.perform(admin(get("/api/admin/staff/unassigned")))
