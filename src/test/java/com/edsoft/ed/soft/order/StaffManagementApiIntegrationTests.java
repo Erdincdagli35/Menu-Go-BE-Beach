@@ -97,7 +97,11 @@ class StaffManagementApiIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value(staffId));
 
-        mvc.perform(post("/api/auth/staff/login").contentType(MediaType.APPLICATION_JSON)
+        MvcResult csrfResult = mvc.perform(get("/api/auth/csrf")).andExpect(status().isOk()).andReturn();
+        String csrfToken = json.readTree(csrfResult.getResponse().getContentAsString()).get("token").asText();
+        MockHttpSession csrfSession = (MockHttpSession) csrfResult.getRequest().getSession(false);
+        mvc.perform(post("/api/auth/staff/login").session(csrfSession)
+                        .header("X-XSRF-TOKEN", csrfToken).contentType(MediaType.APPLICATION_JSON)
                         .content("{\\"username\\":\\"new.staff\\",\\"password\\":\\"AtLeast12Chars!\\",\\"locationId\\":" + location.id() + "}"))
                 .andExpect(status().isUnauthorized());
 
