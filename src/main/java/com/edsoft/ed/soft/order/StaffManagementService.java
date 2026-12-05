@@ -24,12 +24,14 @@ public class StaffManagementService {
     private final JdbcTemplate jdbc;
     private final PasswordEncoder passwordEncoder;
     private final VenueLocationRepository locations;
+    private final OrderService orderService;
 
     public StaffManagementService(JdbcTemplate jdbc, PasswordEncoder passwordEncoder,
-                                  VenueLocationRepository locations) {
+                                  VenueLocationRepository locations, OrderService orderService) {
         this.jdbc = jdbc;
         this.passwordEncoder = passwordEncoder;
         this.locations = locations;
+        this.orderService = orderService;
     }
 
     @Transactional
@@ -68,6 +70,7 @@ public class StaffManagementService {
             throw new IllegalStateException("Staff identity insert did not return an id");
         }
         long staffId = key.longValue();
+        if ("WAITER".equals(role)) orderService.assignReadyOrders();
         return jdbc.queryForObject("""
                 SELECT u.id, u.username, u.display_name, u.active,
                        CAST(NULL AS BIGINT) AS location_id, CAST(NULL AS VARCHAR(80)) AS location_name,
@@ -135,6 +138,10 @@ public class StaffManagementService {
         int changed = jdbc.update("UPDATE staff_users SET display_name = ?, active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
                 displayName, request.active(), staffId);
         if (changed == 0) throw notFound("Staff user not found");
+        if (!request.active()) {
+            jdbc.update("UPDATE customer_orders SET waiter_id = NULL WHERE waiter_id = ? AND status = 'READY'", staffId);
+            orderService.assignReadyOrders();
+        }
         return jdbc.queryForObject("""
                 SELECT u.id, u.username, u.display_name, u.active, CAST(NULL AS BIGINT) AS location_id,
                        CAST(NULL AS VARCHAR(80)) AS location_name, u.role AS role,
@@ -172,6 +179,8 @@ public class StaffManagementService {
         int changed = jdbc.update("UPDATE staff_users SET active = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
                 staffId);
         if (changed == 0) throw notFound("Staff user not found");
+        jdbc.update("UPDATE customer_orders SET waiter_id = NULL WHERE waiter_id = ? AND status = 'READY'", staffId);
+        orderService.assignReadyOrders();
     }
 
     /** Manager operations are global and are never scoped to a location. */
@@ -223,9 +232,14 @@ public class StaffManagementService {
     public StaffManagementDtos.StaffResponse updateRole(Long staffId, StaffManagementDtos.UpdateStaffRoleRequest request) {
         if (request == null) throw badRequest("role is required");
         String role = normalizeRole(request.role());
+        String previousRole = jdbc.queryForObject("SELECT role FROM staff_users WHERE id = ?", String.class, staffId);
         int changed = jdbc.update("UPDATE staff_users SET role = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
                 role, staffId);
         if (changed == 0) throw notFound("Staff user not found");
+        if ("WAITER".equals(previousRole) && !"WAITER".equals(role)) {
+            jdbc.update("UPDATE customer_orders SET waiter_id = NULL WHERE waiter_id = ? AND status = 'READY'", staffId);
+        }
+        if ("WAITER".equals(previousRole) || "WAITER".equals(role)) orderService.assignReadyOrders();
         return jdbc.queryForObject("""
                 SELECT u.id, u.username, u.display_name, u.active,
                        CAST(NULL AS BIGINT) AS location_id, CAST(NULL AS VARCHAR(80)) AS location_name,
