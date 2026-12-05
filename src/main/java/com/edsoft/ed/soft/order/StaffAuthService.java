@@ -33,7 +33,8 @@ public class StaffAuthService {
 
         String username = rawUsername.trim().toLowerCase(Locale.ROOT);
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT u.id, u.username, u.password_hash, u.display_name, r.role
+                SELECT u.id, u.username, u.password_hash, u.display_name,
+                       MIN(l.id) AS location_id, MIN(l.display_name) AS location_name, r.role
                 FROM staff_users u
                 JOIN staff_user_location_roles r ON r.staff_user_id = u.id
                 JOIN venue_locations l ON l.id = r.location_id
@@ -54,8 +55,8 @@ public class StaffAuthService {
                 ((Number) row.get("id")).longValue(),
                 (String) row.get("username"),
                 (String) row.get("display_name"),
-                null,
-                null,
+                ((Number) row.get("location_id")).longValue(),
+                (String) row.get("location_name"),
                 (String) row.get("role"));
     }
 
