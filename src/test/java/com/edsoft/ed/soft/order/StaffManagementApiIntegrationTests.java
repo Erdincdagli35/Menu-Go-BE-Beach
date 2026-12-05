@@ -99,10 +99,10 @@ class StaffManagementApiIntegrationTests {
         MockHttpSession csrfSession = (MockHttpSession) csrfResult.getRequest().getSession(false);
         mvc.perform(post("/api/auth/staff/login").session(csrfSession)
                         .header("X-XSRF-TOKEN", csrfToken).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\\"username\\":\\"new.staff\\",\\"password\\":\\"AtLeast12Chars!\\",\\"locationId\\":" + location.id() + "}"))
+                        .content("{\"username\":\"new.staff\",\"password\":\"AtLeast12Chars!\",\"locationId\":" + location.id() + "}"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(admin(put("/api/admin/staff/" + staffId + "/locations/" + location.id() + "/role"))
-                        .content("{\\"role\\":\\"WAITER\\"}"))
+                        .content("{\"role\":\"WAITER\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.locationId").value(location.id()))
                 .andExpect(jsonPath("$.role").value("WAITER"));
