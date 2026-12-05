@@ -68,7 +68,15 @@ public class StaffManagementService {
             throw new IllegalStateException("Staff identity insert did not return an id");
         }
         long staffId = key.longValue();
-        return findUnassigned(staffId);
+        return jdbc.queryForObject("""
+                SELECT u.id, u.username, u.display_name, u.active,
+                       CAST(NULL AS BIGINT) AS location_id, CAST(NULL AS VARCHAR(80)) AS location_name,
+                       u.role, u.created_at, u.updated_at
+                FROM staff_users u WHERE u.id = ?
+                """, (rs, row) -> new StaffManagementDtos.StaffResponse(
+                rs.getLong("id"), rs.getString("username"), rs.getString("display_name"),
+                rs.getBoolean("active"), null, null, rs.getString("role"),
+                rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant()), staffId);
     }
 
     @Transactional(readOnly = true)
