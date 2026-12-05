@@ -7,7 +7,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import java.util.Collection;
 import java.util.List;
 
-/** Server-resolved staff identity and its single location-scoped role for this session. */
+/** Server-resolved staff identity and its single global operational role for this session. */
 public record StaffPrincipal(
         Long staffId,
         String username,
