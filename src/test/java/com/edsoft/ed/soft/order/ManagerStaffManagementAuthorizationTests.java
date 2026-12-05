@@ -35,71 +35,56 @@ class ManagerStaffManagementAuthorizationTests {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate jdbc;
-    @Autowired LocationService locations;
     @Autowired StaffManagementService staffManagement;
 
-    private OrderDtos.LocationCreatedResponse ownLocation;
-    private OrderDtos.LocationCreatedResponse otherLocation;
     private ManagerSession manager;
 
     @BeforeEach
     void setUp() throws Exception {
+        jdbc.update("DELETE FROM customer_orders");
         jdbc.update("DELETE FROM staff_user_location_roles");
         jdbc.update("DELETE FROM staff_users");
-        ownLocation = locations.create("MANAGER-OWN-" + System.nanoTime(), "UMBRELLA");
-        otherLocation = locations.create("MANAGER-OTHER-" + System.nanoTime(), "UMBRELLA");
         staffManagement.create(new StaffManagementDtos.CreateStaffRequest(
-                "manager.user", "AtLeast12Chars!", "Location Manager", ownLocation.id(), "MANAGER"));
+                "manager.user", "AtLeast12Chars!", "Global Manager", null, "MANAGER"));
         staffManagement.create(new StaffManagementDtos.CreateStaffRequest(
-                "own.waiter", "AtLeast12Chars!", "Own Waiter", ownLocation.id(), "WAITER"));
+                "first.waiter", "AtLeast12Chars!", "First Waiter", null, "WAITER"));
         staffManagement.create(new StaffManagementDtos.CreateStaffRequest(
-                "other.waiter", "AtLeast12Chars!", "Other Waiter", otherLocation.id(), "WAITER"));
+                "second.waiter", "AtLeast12Chars!", "Second Waiter", null, "WAITER"));
         manager = loginManager();
     }
 
     @Test
-    void managerCanListOnlyOwnLocationStaff() throws Exception {
-        mvc.perform(get("/api/admin/staff").param("locationId", ownLocation.id().toString())
-                        .session(manager.session()))
+    void managerCanListAllStaffWithoutLocationFilter() throws Exception {
+        mvc.perform(get("/api/admin/staff").session(manager.session()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2));
-
-        mvc.perform(get("/api/admin/staff").param("locationId", otherLocation.id().toString())
-                        .session(manager.session()))
-                .andExpect(status().isForbidden());
+                .andExpect(jsonPath("$.length()").value(3));
     }
 
     @Test
-    void managerCanCreateStaffOnlyInOwnLocation() throws Exception {
+    void managerCanCreateGlobalStaffWithRequiredRole() throws Exception {
         mvc.perform(post("/api/admin/staff").session(manager.session()).header("X-XSRF-TOKEN", manager.csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(createBody("own.new", ownLocation.id())))
+                        .content(createBody("new.bar", "BAR")))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.locationId").value(ownLocation.id()));
+                .andExpect(jsonPath("$.role").value("BAR"))
+                .andExpect(jsonPath("$.locationId").value(org.hamcrest.Matchers.nullValue()));
 
         mvc.perform(post("/api/admin/staff").session(manager.session()).header("X-XSRF-TOKEN", manager.csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(createBody("foreign.new", otherLocation.id())))
-                .andExpect(status().isForbidden());
-        assertEquals(0, jdbc.queryForObject(
-                "SELECT COUNT(*) FROM staff_users WHERE username = 'foreign.new'", Integer.class));
+                        .content(json.writeValueAsString(Map.of("username", "no.role", "password", "AtLeast12Chars!",
+                                "displayName", "No Role"))))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
-    void managerCanChangeRoleOnlyForExistingAssignmentInOwnLocation() throws Exception {
-        long ownStaffId = staffId("own.waiter");
-        long otherStaffId = staffId("other.waiter");
-
-        mvc.perform(put("/api/admin/staff/" + ownStaffId + "/locations/" + ownLocation.id() + "/role")
+    void managerCanChangeGlobalRoleWithoutLocation() throws Exception {
+        long staffId = staffId("first.waiter");
+        mvc.perform(put("/api/admin/staff/" + staffId + "/role")
                         .session(manager.session()).header("X-XSRF-TOKEN", manager.csrf())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"KITCHEN\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value("KITCHEN"));
-
-        mvc.perform(put("/api/admin/staff/" + otherStaffId + "/locations/" + otherLocation.id() + "/role")
-                        .session(manager.session()).header("X-XSRF-TOKEN", manager.csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"BAR\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(jsonPath("$.role").value("KITCHEN"))
+                .andExpect(jsonPath("$.locationId").value(org.hamcrest.Matchers.nullValue()));
     }
 
     @Test
@@ -107,37 +92,37 @@ class ManagerStaffManagementAuthorizationTests {
         mvc.perform(post("/api/admin/staff").session(manager.session()).header("X-XSRF-TOKEN", manager.csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("username", "new.manager",
-                                "password", "AtLeast12Chars!", "displayName", "New Manager",
-                                "locationId", ownLocation.id(), "role", "MANAGER"))))
+                                "password", "AtLeast12Chars!", "displayName", "New Manager", "role", "MANAGER"))))
                 .andExpect(status().isForbidden());
 
-        long ownStaffId = staffId("own.waiter");
-        mvc.perform(put("/api/admin/staff/" + ownStaffId + "/locations/" + ownLocation.id() + "/role")
+        long staffId = staffId("first.waiter");
+        mvc.perform(put("/api/admin/staff/" + staffId + "/role")
                         .session(manager.session()).header("X-XSRF-TOKEN", manager.csrf())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"MANAGER\"}"))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    void managerCannotGloballyEditOrDeactivateStaffIdentity() throws Exception {
-        long ownStaffId = staffId("own.waiter");
-        mvc.perform(put("/api/admin/staff/" + ownStaffId).session(manager.session())
+    void managerCanEditAndDeactivateStaffAcrossAllLocations() throws Exception {
+        long staffId = staffId("second.waiter");
+        mvc.perform(put("/api/admin/staff/" + staffId).session(manager.session())
                         .header("X-XSRF-TOKEN", manager.csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"displayName\":\"Changed\",\"active\":true}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.displayName").value("Changed"));
 
-        mvc.perform(delete("/api/admin/staff/" + ownStaffId).session(manager.session())
+        mvc.perform(delete("/api/admin/staff/" + staffId).session(manager.session())
                         .header("X-XSRF-TOKEN", manager.csrf()))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isNoContent());
     }
 
     private long staffId(String username) {
         return jdbc.queryForObject("SELECT id FROM staff_users WHERE username = ?", Long.class, username);
     }
 
-    private String createBody(String username, Long locationId) throws Exception {
+    private String createBody(String username, String role) throws Exception {
         return json.writeValueAsString(Map.of("username", username, "password", "AtLeast12Chars!",
-                "displayName", "New Staff", "locationId", locationId, "role", "WAITER"));
+                "displayName", "New Staff", "role", role));
     }
 
     private ManagerSession loginManager() throws Exception {
@@ -147,7 +132,7 @@ class ManagerStaffManagementAuthorizationTests {
         MvcResult login = mvc.perform(post("/api/auth/staff/login").session(session)
                         .header("X-XSRF-TOKEN", token).contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("username", "manager.user",
-                                "password", "AtLeast12Chars!", "locationId", ownLocation.id()))))
+                                "password", "AtLeast12Chars!"))))
                 .andExpect(status().isOk()).andReturn();
         JsonNode body = json.readTree(login.getResponse().getContentAsString());
         assertEquals("MANAGER", body.get("role").asText());
