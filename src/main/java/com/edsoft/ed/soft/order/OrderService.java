@@ -6,6 +6,7 @@ import com.edsoft.ed.soft.repository.MenuRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,16 +32,18 @@ public class OrderService {
     private final OrderTrackingTokenRepository trackingTokens;
     private final OrderPreparationTaskRepository preparationTasks;
     private final OrderNotificationService notifications;
+    private final JdbcTemplate jdbc;
 
     public OrderService(OrderRepository orderRepository, MenuRepository menuRepository,
                         CustomerSessionService customerSessions, OrderTrackingTokenRepository trackingTokens,
-                        OrderPreparationTaskRepository preparationTasks, OrderNotificationService notifications) {
+                        OrderPreparationTaskRepository preparationTasks, OrderNotificationService notifications, JdbcTemplate jdbc) {
         this.orderRepository = orderRepository;
         this.menuRepository = menuRepository;
         this.customerSessions = customerSessions;
         this.trackingTokens = trackingTokens;
         this.preparationTasks = preparationTasks;
         this.notifications = notifications;
+        this.jdbc = jdbc;
     }
 
     @Transactional
@@ -198,12 +201,17 @@ public class OrderService {
 
     @Transactional
     public OrderDtos.OrderResponse updateStatus(Long id, OrderDtos.StatusUpdateRequest req) {
-        return updateStatus(id, req, null, false);
+        return updateStatus(id, req, null, false, null);
+    }
+
+    @Transactional
+    public OrderDtos.OrderResponse updateStatus(Long id, OrderDtos.StatusUpdateRequest req, Long locationId, boolean waiterOnly) {
+        return updateStatus(id, req, locationId, waiterOnly, null);
     }
 
     @Transactional
     public OrderDtos.OrderResponse updateStatus(
-            Long id, OrderDtos.StatusUpdateRequest req, Long locationId, boolean waiterOnly) {
+            Long id, OrderDtos.StatusUpdateRequest req, Long locationId, boolean waiterOnly, Long waiterId) {
         if (req == null || req.status() == null || req.status().isBlank()) {
             throw new OrderException(HttpStatus.BAD_REQUEST, "status is required");
         }
@@ -217,6 +225,9 @@ public class OrderService {
                 .orElseThrow(() -> new OrderException(HttpStatus.NOT_FOUND, "Order " + id + " not found"));
         if (waiterOnly && order.getStatus() != OrderStatus.READY) {
             throw new OrderException(HttpStatus.CONFLICT, "Only READY orders can be delivered by a waiter");
+        }
+        if (waiterOnly && waiterId != null && !waiterId.equals(order.getWaiterId())) {
+            throw new OrderException(HttpStatus.FORBIDDEN, "This order is assigned to another waiter");
         }
         List<OrderPreparationTask> tasks = preparationTasks.findByOrderIdOrderByIdAsc(id);
         if (!tasks.isEmpty()) {
@@ -243,7 +254,12 @@ public class OrderService {
         }
         order.setStatus(next);
         order.setUpdatedAt(Instant.now());
+        if (waiterOnly && next == OrderStatus.DELIVERED) {
+            order.setWaiterId(null);
+            jdbc.update("UPDATE customer_orders SET waiter_id = NULL WHERE id = ?", id);
+        }
         notifications.recordOrderStatusChange(order, next);
+        if (next == OrderStatus.DELIVERED) assignReadyOrders();
         return OrderDtos.OrderResponse.from(order);
     }
 
@@ -301,6 +317,7 @@ public class OrderService {
             order.setStatus(OrderStatus.CANCELLED);
         } else if (allTasks.stream().allMatch(t -> t.getStatus() == PreparationTaskStatus.READY)) {
             order.setStatus(OrderStatus.READY);
+            assignReadyOrders();
         } else if (allTasks.stream().anyMatch(t -> t.getStatus() == PreparationTaskStatus.PREPARING
                 || t.getStatus() == PreparationTaskStatus.READY)) {
             order.setStatus(OrderStatus.PREPARING);
@@ -310,6 +327,43 @@ public class OrderService {
         order.setUpdatedAt(now);
         notifications.recordPreparationStatusChange(order, station, next);
         return OrderDtos.PreparationTaskResponse.from(task);
+    }
+
+    /**
+     * Assigns READY orders in FIFO order to idle active waiters. The singleton row serializes
+     * concurrent assignment attempts; waiter_id is unique per active READY order by selection.
+     */
+    @Transactional
+    void assignReadyOrders() {
+        jdbc.queryForObject("SELECT id FROM waiter_assignment_state WHERE id = 1 FOR UPDATE", Integer.class);
+        List<Long> waitingOrders = jdbc.queryForList(
+                "SELECT id FROM customer_orders WHERE status = 'READY' AND waiter_id IS NULL ORDER BY created_at, id FOR UPDATE",
+                Long.class);
+        for (Long orderId : waitingOrders) {
+            Long lastStaffId = jdbc.queryForObject(
+                    "SELECT last_staff_id FROM waiter_assignment_state WHERE id = 1", Long.class);
+            List<Long> available = jdbc.queryForList("""
+                    SELECT u.id
+                    FROM staff_users u
+                    WHERE u.active = TRUE AND u.role = 'WAITER'
+                      AND NOT EXISTS (
+                          SELECT 1 FROM customer_orders o
+                          WHERE o.waiter_id = u.id AND o.status = 'READY'
+                      )
+                    ORDER BY u.id
+                    """, Long.class);
+            if (available.isEmpty()) return;
+            Long selected = available.stream().filter(id -> lastStaffId == null || id > lastStaffId)
+                    .findFirst().orElse(available.get(0));
+            int changed = jdbc.update("""
+                    UPDATE customer_orders SET waiter_id = ?
+                    WHERE id = ? AND status = 'READY' AND waiter_id IS NULL
+                    """, selected, orderId);
+            if (changed == 1) {
+                jdbc.update("UPDATE waiter_assignment_state SET last_staff_id = ?, updated_at = CURRENT_TIMESTAMP WHERE id = 1",
+                        selected);
+            }
+        }
     }
 
     private OrderStatus parseStatus(String value) {
