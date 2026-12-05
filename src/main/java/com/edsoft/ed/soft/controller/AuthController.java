@@ -131,9 +131,7 @@ public class AuthController {
                     "authenticated", true,
                     "username", staff.username(),
                     "displayName", staff.displayName(),
-                    "role", staff.role(),
-                    "locationId", staff.locationId(),
-                    "locationName", staff.locationName()));
+                    "role", staff.role()));
         } catch (BadCredentialsException exception) {
             SecurityContextHolder.clearContext();
             try {
