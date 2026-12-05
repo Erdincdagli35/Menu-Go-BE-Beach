@@ -102,10 +102,9 @@ public class AuthController {
                                         HttpServletRequest request,
                                         HttpServletResponse response) {
         if (loginRequest == null || !StringUtils.hasText(loginRequest.username())
-                || !StringUtils.hasText(loginRequest.password())
-                || loginRequest.locationId() == null || loginRequest.locationId() <= 0) {
+                || !StringUtils.hasText(loginRequest.password())) {
             return ResponseEntity.badRequest().body(Map.of(
-                    "authenticated", false, "message", "Username, password and locationId are required"));
+                    "authenticated", false, "message", "Username and password are required"));
         }
 
         String throttleKey = "staff:" + loginRequest.username().trim().toLowerCase(java.util.Locale.ROOT);
@@ -118,7 +117,7 @@ public class AuthController {
             }
 
             StaffPrincipal staff = staffAuthService.authenticate(
-                    loginRequest.username(), loginRequest.password(), loginRequest.locationId());
+                    loginRequest.username(), loginRequest.password());
             loginAttempts.clearUsernameFailures(throttleKey);
             request.getSession(true);
             request.changeSessionId();
@@ -178,5 +177,5 @@ public class AuthController {
     }
 
     public record LoginRequest(String username, String password) {}
-    public record StaffLoginRequest(String username, String password, Long locationId) {}
+    public record StaffLoginRequest(String username, String password) {}
 }
