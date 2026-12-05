@@ -160,7 +160,9 @@ public class AuthController {
                     "authenticated", true,
                     "username", staff.username(),
                     "displayName", staff.displayName(),
-                    "role", staff.role()));
+                    "role", staff.role(),
+                    "locationId", staff.locationId(),
+                    "locationName", staff.locationName()));
         }
         return ResponseEntity.ok(Map.of(
                 "authenticated", true,
