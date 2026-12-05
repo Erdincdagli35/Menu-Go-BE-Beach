@@ -20,8 +20,6 @@ ALTER TABLE staff_users ADD CONSTRAINT ck_staff_users_role
     CHECK (role IS NULL OR role IN ('MANAGER', 'WAITER', 'KITCHEN', 'BAR'));
 
 ALTER TABLE customer_orders ADD COLUMN IF NOT EXISTS waiter_id BIGINT;
-ALTER TABLE customer_orders ADD CONSTRAINT fk_customer_orders_waiter
-    FOREIGN KEY (waiter_id) REFERENCES staff_users(id);
 CREATE INDEX IF NOT EXISTS idx_customer_orders_waiter_status
     ON customer_orders (waiter_id, status, created_at, id);
 
