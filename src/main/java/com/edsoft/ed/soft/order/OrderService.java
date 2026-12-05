@@ -344,7 +344,7 @@ public class OrderService {
      * concurrent assignment attempts; waiter_id is unique per active READY order by selection.
      */
     @Transactional
-    void assignReadyOrders() {
+    public void assignReadyOrders() {
         jdbc.queryForObject("SELECT id FROM waiter_assignment_state WHERE id = 1 FOR UPDATE", Integer.class);
         List<Long> waitingOrders = jdbc.queryForList(
                 "SELECT id FROM customer_orders WHERE status = 'READY' AND waiter_id IS NULL ORDER BY created_at, id FOR UPDATE",
