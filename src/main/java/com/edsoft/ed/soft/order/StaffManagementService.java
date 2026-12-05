@@ -38,11 +38,8 @@ public class StaffManagementService {
         String username = normalizeUsername(request.username());
         String displayName = requiredDisplayName(request.displayName());
         validatePassword(request.password());
-        boolean hasLocation = request.locationId() != null;
-        boolean hasRole = request.role() != null && !request.role().isBlank();
-        if (hasLocation != hasRole) throw badRequest("locationId and role must be provided together");
-        String role = hasRole ? normalizeRole(request.role()) : null;
-        VenueLocation location = hasLocation ? activeLocation(request.locationId()) : null;
+        if (request.locationId() != null) throw badRequest("Staff are global; locationId must not be provided");
+        String role = normalizeRole(request.role());
 
         if (jdbc.queryForObject("SELECT COUNT(*) FROM staff_users WHERE username = ?", Integer.class, username) > 0) {
             throw new OrderException(HttpStatus.CONFLICT, "Username is already in use");
@@ -52,11 +49,12 @@ public class StaffManagementService {
         try {
             jdbc.update(connection -> {
                 PreparedStatement statement = connection.prepareStatement(
-                        "INSERT INTO staff_users (username, password_hash, display_name, active) VALUES (?, ?, ?, TRUE)",
+                        "INSERT INTO staff_users (username, password_hash, display_name, active, role) VALUES (?, ?, ?, TRUE, ?)",
                         Statement.RETURN_GENERATED_KEYS);
                 statement.setString(1, username);
                 statement.setString(2, passwordEncoder.encode(request.password()));
                 statement.setString(3, displayName);
+                statement.setString(4, role);
                 return statement;
             }, keyHolder);
         } catch (DuplicateKeyException exception) {
@@ -70,29 +68,21 @@ public class StaffManagementService {
             throw new IllegalStateException("Staff identity insert did not return an id");
         }
         long staffId = key.longValue();
-        if (location != null) {
-            jdbc.update("INSERT INTO staff_user_location_roles (staff_user_id, location_id, role) VALUES (?, ?, ?)",
-                    staffId, location.getId(), role);
-            return findForLocation(staffId, location.getId());
-        }
         return findUnassigned(staffId);
     }
 
     @Transactional(readOnly = true)
-    public List<StaffManagementDtos.StaffResponse> listUnassigned() {
+    public List<StaffManagementDtos.StaffResponse> listAll() {
         return jdbc.query("""
                 SELECT u.id, u.username, u.display_name, u.active,
                        CAST(NULL AS BIGINT) AS location_id,
                        CAST(NULL AS VARCHAR(80)) AS location_name,
-                       CAST(NULL AS VARCHAR(20)) AS role, u.created_at, u.updated_at
+                       u.role AS role, u.created_at, u.updated_at
                 FROM staff_users u
-                WHERE NOT EXISTS (
-                    SELECT 1 FROM staff_user_location_roles r WHERE r.staff_user_id = u.id
-                )
                 ORDER BY u.display_name, u.id
                 """, (rs, row) -> new StaffManagementDtos.StaffResponse(
                 rs.getLong("id"), rs.getString("username"), rs.getString("display_name"),
-                rs.getBoolean("active"), null, null, null,
+                rs.getBoolean("active"), null, null, rs.getString("role"),
                 rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant()));
     }
 
@@ -178,9 +168,9 @@ public class StaffManagementService {
 
     /** Manager operations are strictly constrained to the location bound to the authenticated session. */
     @Transactional(readOnly = true)
-    public List<StaffManagementDtos.StaffResponse> listForManager(Long locationId, StaffPrincipal manager) {
-        requireManagerLocation(locationId, manager);
-        return list(locationId);
+    public List<StaffManagementDtos.StaffResponse> listForManager(Long ignoredLocationId, StaffPrincipal manager) {
+        requireManager(manager);
+        return listAll();
     }
 
     @Transactional
@@ -190,10 +180,7 @@ public class StaffManagementService {
         if (manager == null || !"MANAGER".equals(manager.role())) {
             throw new OrderException(HttpStatus.FORBIDDEN, "Manager access required");
         }
-        if (request.locationId() != null) requireManagerLocation(request.locationId(), manager);
-        if (request.role() != null && "MANAGER".equalsIgnoreCase(request.role().trim())) {
-            throw new OrderException(HttpStatus.FORBIDDEN, "Managers cannot create another manager account");
-        }
+        if (request.locationId() != null) throw badRequest("Staff are global; locationId must not be provided");
         return create(request);
     }
 
@@ -218,11 +205,20 @@ public class StaffManagementService {
         return assignRole(staffId, locationId, request);
     }
 
-    private void requireManagerLocation(Long locationId, StaffPrincipal manager) {
-        if (manager == null || !"MANAGER".equals(manager.role())
-                || locationId == null || !locationId.equals(manager.locationId())) {
-            throw new OrderException(HttpStatus.FORBIDDEN, "Manager access is limited to the assigned location");
+    private void requireManager(StaffPrincipal manager) {
+        if (manager == null || !"MANAGER".equals(manager.role())) {
+            throw new OrderException(HttpStatus.FORBIDDEN, "Manager access required");
         }
+    }
+
+    @Transactional
+    public StaffManagementDtos.StaffResponse updateRole(Long staffId, StaffManagementDtos.UpdateStaffRoleRequest request) {
+        if (request == null) throw badRequest("role is required");
+        String role = normalizeRole(request.role());
+        int changed = jdbc.update("UPDATE staff_users SET role = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                role, staffId);
+        if (changed == 0) throw notFound("Staff user not found");
+        return findUnassigned(staffId);
     }
 
     private StaffManagementDtos.StaffResponse findForLocation(Long staffId, Long locationId) {
