@@ -19,7 +19,7 @@ public class OrderPreparationController {
             @RequestParam(required = false) PreparationTaskStatus status,
             Authentication authentication) {
         StaffPrincipal staff = requireReadAccess(authentication, station);
-        return orderService.listPreparation(station, status, staff == null ? null : staff.locationId());
+        return orderService.listPreparation(station, status);
     }
 
     @PutMapping("/{orderId}/preparation/{station}/status")
@@ -30,10 +30,10 @@ public class OrderPreparationController {
             Authentication authentication) {
         StaffPrincipal staff = requireWriteAccess(authentication, station);
         return orderService.updatePreparationStatus(orderId, station,
-                request == null ? null : request.status(), staff == null ? null : staff.locationId());
+                request == null ? null : request.status());
     }
 
-    /** ADMIN can operate globally; MANAGER can read both station queues within their assigned location. */
+    /** MANAGER and ADMIN can read both station queues globally. */
     private StaffPrincipal requireReadAccess(Authentication authentication, PreparationStation station) {
         if (hasRole(authentication, "ADMIN")) return null;
         if (!(authentication.getPrincipal() instanceof StaffPrincipal staff)) {
@@ -48,8 +48,8 @@ public class OrderPreparationController {
     private StaffPrincipal requireWriteAccess(Authentication authentication, PreparationStation station) {
         if (hasRole(authentication, "ADMIN")) return null;
         if (!(authentication.getPrincipal() instanceof StaffPrincipal staff)
-                || !station.name().equals(staff.role())) {
-            throw new OrderException(HttpStatus.FORBIDDEN, "Only the assigned station role may update this task");
+                || (!"MANAGER".equals(staff.role()) && !station.name().equals(staff.role()))) {
+            throw new OrderException(HttpStatus.FORBIDDEN, "Only the matching station role or manager may update this task");
         }
         return staff;
     }
