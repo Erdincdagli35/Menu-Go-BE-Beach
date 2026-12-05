@@ -187,7 +187,10 @@ public class StaffManagementService {
     public StaffManagementDtos.StaffResponse createForManager(
             StaffManagementDtos.CreateStaffRequest request, StaffPrincipal manager) {
         if (request == null) throw badRequest("Request body is required");
-        requireManagerLocation(request.locationId(), manager);
+        if (manager == null || !"MANAGER".equals(manager.role())) {
+            throw new OrderException(HttpStatus.FORBIDDEN, "Manager access required");
+        }
+        if (request.locationId() != null) requireManagerLocation(request.locationId(), manager);
         if (request.role() != null && "MANAGER".equalsIgnoreCase(request.role().trim())) {
             throw new OrderException(HttpStatus.FORBIDDEN, "Managers cannot create another manager account");
         }
@@ -202,10 +205,14 @@ public class StaffManagementService {
         if (request != null && request.role() != null && "MANAGER".equalsIgnoreCase(request.role().trim())) {
             throw new OrderException(HttpStatus.FORBIDDEN, "Managers cannot assign the MANAGER role");
         }
-        Integer assignmentCount = jdbc.queryForObject(
+        Integer anyAssignmentCount = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM staff_user_location_roles WHERE staff_user_id = ?",
+                Integer.class, staffId);
+        Integer locationAssignmentCount = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM staff_user_location_roles WHERE staff_user_id = ? AND location_id = ?",
                 Integer.class, staffId, locationId);
-        if (assignmentCount == null || assignmentCount == 0) {
+        if (anyAssignmentCount != null && anyAssignmentCount > 0
+                && (locationAssignmentCount == null || locationAssignmentCount == 0)) {
             throw new OrderException(HttpStatus.NOT_FOUND, "Staff assignment not found in your location");
         }
         return assignRole(staffId, locationId, request);

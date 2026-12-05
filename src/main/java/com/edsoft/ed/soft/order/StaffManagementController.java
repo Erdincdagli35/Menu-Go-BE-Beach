@@ -17,9 +17,7 @@ public class StaffManagementController {
 
     @GetMapping("/unassigned")
     public List<StaffManagementDtos.StaffResponse> listUnassigned(Authentication authentication) {
-        if (isManager(authentication)) {
-            throw new OrderException(HttpStatus.FORBIDDEN, "Only administrators can view unassigned staff");
-        }
+        if (isManager(authentication)) return service.listUnassigned();
         return service.listUnassigned();
     }
 
