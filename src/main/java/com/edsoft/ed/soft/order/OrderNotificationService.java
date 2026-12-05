@@ -120,13 +120,13 @@ public class OrderNotificationService {
         Object principal = authentication.getPrincipal();
         if (principal instanceof StaffPrincipal staff) {
             String role = staff.role();
-            if (staff.locationId() == null || staff.staffId() == null) {
+            if (staff.staffId() == null) {
                 throw new OrderException(HttpStatus.FORBIDDEN, "Staff notification scope is incomplete");
             }
             if (!List.of("MANAGER", "WAITER", "KITCHEN", "BAR").contains(role)) {
                 throw new OrderException(HttpStatus.FORBIDDEN, "Unsupported staff role");
             }
-            return new AccessScope("STAFF:" + staff.staffId(), role, staff.locationId());
+            return new AccessScope("STAFF:" + staff.staffId(), role, null);
         }
         boolean admin = authentication.getAuthorities().stream()
                 .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
@@ -137,20 +137,13 @@ public class OrderNotificationService {
     private void appendScope(StringBuilder sql, List<Object> args, AccessScope scope) {
         switch (scope.role()) {
             case "ADMIN" -> { }
-            case "MANAGER" -> {
-                sql.append(" AND n.location_id = ? ");
-                args.add(scope.locationId());
-            }
+            case "MANAGER" -> { }
             case "BAR", "KITCHEN" -> {
-                sql.append(" AND n.location_id = ? AND n.preparation_station = ? ");
-                args.add(scope.locationId());
+                sql.append(" AND n.preparation_station = ? ");
                 args.add(scope.role());
             }
-            case "WAITER" -> {
-                sql.append(" AND n.location_id = ? AND ((n.event_type IN ('ORDER_STATUS_CHANGED', 'ORDER_CANCELLED') ")
-                        .append("AND n.status IN ('READY', 'CANCELLED'))) ");
-                args.add(scope.locationId());
-            }
+            case "WAITER" -> sql.append(" AND n.event_type IN ('ORDER_STATUS_CHANGED', 'ORDER_CANCELLED') ")
+                    .append("AND n.status IN ('READY', 'CANCELLED') ");
             default -> throw new OrderException(HttpStatus.FORBIDDEN, "Notification access denied");
         }
     }

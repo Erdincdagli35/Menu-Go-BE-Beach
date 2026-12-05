@@ -185,16 +185,12 @@ public class OrderService {
         }
         PageRequest pr = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
         Page<CustomerOrder> result;
-        if (locationId == null) {
+        if (readyOnly) {
+            result = orderRepository.findByStatus(OrderStatus.READY, pr);
+        } else {
             result = status == null || status.isBlank()
                     ? orderRepository.findAll(pr)
                     : orderRepository.findByStatus(parseStatus(status), pr);
-        } else if (readyOnly) {
-            result = orderRepository.findByLocation_IdAndStatus(locationId, OrderStatus.READY, pr);
-        } else {
-            result = status == null || status.isBlank()
-                    ? orderRepository.findByLocation_Id(locationId, pr)
-                    : orderRepository.findByLocation_IdAndStatus(locationId, parseStatus(status), pr);
         }
         return new OrderDtos.PageResponse(result.map(OrderDtos.OrderResponse::from).getContent(),
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
@@ -260,15 +256,9 @@ public class OrderService {
     public OrderDtos.PreparationQueueResponse listPreparation(
             PreparationStation station, PreparationTaskStatus status, Long locationId) {
         List<OrderPreparationTask> tasks;
-        if (locationId == null) {
-            tasks = status == null
-                    ? preparationTasks.findByStationOrderByCreatedAtAsc(station)
-                    : preparationTasks.findByStationAndStatusOrderByCreatedAtAsc(station, status);
-        } else {
-            tasks = status == null
-                    ? preparationTasks.findByStationAndOrder_Location_IdOrderByCreatedAtAsc(station, locationId)
-                    : preparationTasks.findByStationAndStatusAndOrder_Location_IdOrderByCreatedAtAsc(station, status, locationId);
-        }
+        tasks = status == null
+                ? preparationTasks.findByStationOrderByCreatedAtAsc(station)
+                : preparationTasks.findByStationAndStatusOrderByCreatedAtAsc(station, status);
         return new OrderDtos.PreparationQueueResponse(tasks.stream()
                 .map(OrderDtos.PreparationTaskResponse::from).toList());
     }
@@ -289,8 +279,6 @@ public class OrderService {
         }
         OrderPreparationTask task = preparationTasks.findByOrderIdOrderByIdAsc(orderId).stream()
                 .filter(candidate -> candidate.getStation() == station)
-                .filter(candidate -> locationId == null || (candidate.getOrder().getLocation() != null
-                        && locationId.equals(candidate.getOrder().getLocation().getId())))
                 .findFirst()
                 .orElseThrow(() -> new OrderException(HttpStatus.NOT_FOUND, "Preparation task not found"));
         if (!task.getStatus().allowedNext().contains(next)) {
